@@ -16,6 +16,7 @@ import type { SourceDefinition } from '../config/source.types.js';
 
 const source = (fields: SourceDefinition['fields']): SourceDefinition => ({
   name: 'test',
+  view: 'test',
   primaryKeyField: fields[0].name,
   fields,
 });

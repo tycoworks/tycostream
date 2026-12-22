@@ -13,6 +13,7 @@ import type { RowUpdateBatch, RowUpdateEvent } from '../common/types.js';
 
 const TRADES: SourceDefinition = {
   name: 'trades',
+  view: 'trades',
   primaryKeyField: 'id',
   fields: [{ name: 'id', type: PostgresType.Int4 }],
 };

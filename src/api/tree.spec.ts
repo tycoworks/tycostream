@@ -8,24 +8,28 @@ import { addForeignKey } from '../config/sources.config.js';
 // related to the next by a foreign key
 const instruments: SourceDefinition = {
   name: 'instruments',
+  view: 'instruments',
   primaryKeyField: 'id',
   fields: [{ name: 'id', type: PostgresType.Int4 }],
   relationships: new Map(),
 };
 const positions: SourceDefinition = {
   name: 'positions',
+  view: 'positions',
   primaryKeyField: 'instrument_id',
   fields: [{ name: 'instrument_id', type: PostgresType.Int4 }],
   relationships: new Map(),
 };
 const trades: SourceDefinition = {
   name: 'trades',
+  view: 'trades',
   primaryKeyField: 'id',
   fields: [{ name: 'id', type: PostgresType.Int4 }],
   relationships: new Map(),
 };
 const orders: SourceDefinition = {
   name: 'orders',
+  view: 'orders',
   primaryKeyField: 'id',
   fields: [{ name: 'id', type: PostgresType.Int4 }],
   relationships: new Map(),

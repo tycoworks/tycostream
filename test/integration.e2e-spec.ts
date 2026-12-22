@@ -806,6 +806,52 @@ describe('Integration Test', () => {
       });
     });
 
+    it("should serve a table under another name: a query, a subscription and a relationship, each reading the table the source's view names", async () => {
+      await testEnv.executeSql(`INSERT INTO positions VALUES (90, 'SIE', 5)`);
+      await testEnv.executeSql(`INSERT INTO trades VALUES (90, 90, 1, 5)`);
+
+      const response = await graphql(`
+        {
+          open_positions(where: { instrument_id: { _eq: 90 } }) {
+            symbol
+            open_trades {
+              id
+              open_positions {
+                symbol
+              }
+            }
+          }
+        }
+      `);
+      expect(await response.json()).toEqual({
+        data: {
+          open_positions: [
+            {
+              symbol: 'SIE',
+              open_trades: [{ id: 90, open_positions: { symbol: 'SIE' } }],
+            },
+          ],
+        },
+      });
+
+      const subscription = await subscribeOverSse<Update>(
+        `subscription {
+          open_positions(where: { instrument_id: { _eq: 90 } }) {
+            data { symbol }
+            open_trades { data { id } }
+          }
+        }`,
+        'open_positions',
+      );
+      try {
+        expect(await subscription.next()).toEqual([
+          { data: { symbol: 'SIE' }, open_trades: [{ data: { id: 90 } }] },
+        ]);
+      } finally {
+        subscription.close();
+      }
+    }, 30000);
+
     it("should send each position's latest trades beside its data: the snapshot as a tree, then a new trade and the one it pushes out under an update of the position's key", async () => {
       // Rows the other tests don't read
       await testEnv.executeSql(`INSERT INTO positions VALUES (7, 'TSLA', 30)`);

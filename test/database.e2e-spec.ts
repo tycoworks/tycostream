@@ -24,6 +24,7 @@ import {
 // Each test reads its own table, so they don't see each other's rows
 const tradesTable = (name: string): SourceDefinition => ({
   name,
+  view: name,
   primaryKeyField: 'id',
   fields: [
     { name: 'id', type: PostgresType.Int4 },
@@ -257,6 +258,7 @@ describe('DatabaseService on Materialize', () => {
       await sql(`INSERT INTO trades VALUES (8, 1, 100)`);
       const trades: SourceDefinition = {
         name: 'trades',
+        view: 'trades',
         primaryKeyField: 'id',
         fields: [
           { name: 'id', type: PostgresType.Int4 },
@@ -266,6 +268,7 @@ describe('DatabaseService on Materialize', () => {
       };
       const positions: SourceDefinition = {
         name: 'positions',
+        view: 'positions',
         primaryKeyField: 'instrument_id',
         fields: [
           { name: 'instrument_id', type: PostgresType.Int4 },
@@ -562,6 +565,7 @@ describe('DatabaseService on Materialize', () => {
     // time limit, so a snapshot of it is still running when it's cut off
     const slowSource: SourceDefinition = {
       name: 'slow_count',
+      view: 'slow_count',
       primaryKeyField: 'id',
       fields: [{ name: 'id', type: PostgresType.Int4 }],
     };

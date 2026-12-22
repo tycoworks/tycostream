@@ -91,3 +91,16 @@ sources:
     primary_key: id
     columns:
       id: int4
+
+# Each name the API serves, and the source it reads
+api:
+  users: users
+  all_types: all_types
+  positions: positions
+  accounts: accounts
+  trades: trades
+  fills: fills
+  # The positions and trades tables, served under other names too
+  open_positions: positions
+  open_trades: trades
+  slow_count: slow_count

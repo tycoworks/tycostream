@@ -38,6 +38,7 @@ describe('readSnapshot', () => {
   const statement = new Statement(
     {
       name: 'test',
+      view: 'test',
       primaryKeyField: 'id',
       fields: [
         { name: 'id', type: PostgresType.Int4 },
@@ -108,6 +109,7 @@ describe('readSnapshot', () => {
     // Positions, each with its trades and its orders
     const positions: SourceDefinition = {
       name: 'positions',
+      view: 'positions',
       primaryKeyField: 'id',
       fields: [{ name: 'id', type: PostgresType.Int4 }],
       relationships: new Map(),
@@ -115,6 +117,7 @@ describe('readSnapshot', () => {
     for (const name of ['trades', 'orders']) {
       const related: SourceDefinition = {
         name,
+        view: name,
         primaryKeyField: 'id',
         fields: [
           { name: 'id', type: PostgresType.Int4 },

@@ -286,4 +286,10 @@ for source in "${SOURCE_ARRAY[@]}"; do
     index=$((index + 1))
 done
 
+# Serve each source under its own name
+echo "api:"
+for source in "${SOURCE_ARRAY[@]}"; do
+    echo "  $source: $source"
+done
+
 echo "✅ Generated schema for ${#SOURCE_ARRAY[@]} source(s)" >&2

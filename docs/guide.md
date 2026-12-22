@@ -19,9 +19,10 @@ The skill reads your views, proposes each primary key, enum and foreign key, che
 npx skills add tycoworks/tycostream
 ```
 
-The file has two parts:
+The file has three parts:
 
 - **`sources`** lists each table or view, with its `primary_key` and its `columns`, each of a supported Postgres [type](api.md#types). Names must match the database exactly, and each primary key must be unique. An unsupported type stops tycostream at startup, with a list of the supported ones.
+- **`api`** lists each name the API serves, with the source it reads. Each name gets its own query, subscription, and types.
 - **`enums`** is an optional list of each GraphQL enum's values. To serve a text column as an enum, set the column's type to the enum's name.
 
 To describe relationships between two sources, add `foreign_keys` to the one that references the other. For example, each trade's `instrument_id` holds its position's key:

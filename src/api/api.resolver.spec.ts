@@ -9,6 +9,7 @@ import { addForeignKey } from '../config/sources.config.js';
 
 const source = (name: string): SourceDefinition => ({
   name,
+  view: name,
   primaryKeyField: 'id',
   fields: [
     { name: 'id', type: PostgresType.Int4 },
