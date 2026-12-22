@@ -38,7 +38,8 @@ export interface Relationship {
  * Maps to a database view that we subscribe to and expose via GraphQL
  */
 export interface SourceDefinition {
-  name: string; // Source name (e.g., 'trades', 'positions')
+  name: string; // Source name (e.g., 'trades', 'positions'), its name in the API
+  view: string; // The source it reads, by its key in schema.yaml
   primaryKeyField: string; // Which field is the primary key
   fields: SourceField[]; // All fields in this source
   relationships?: Map<string, Relationship>; // By field name
@@ -66,9 +67,11 @@ export interface YamlSourceConfig {
 
 /**
  * Top-level structure of the sources YAML file (schema.yaml)
- * Each source key becomes a GraphQL subscription field
+ * Each key of api becomes a GraphQL subscription field, reading the source
+ * its value names
  */
 export interface YamlSourcesFile {
   enums?: Record<string, string[]>; // Optional enum definitions
   sources: Record<string, YamlSourceConfig>;
+  api: Record<string, string>; // Each name the API serves, and the source it reads
 }

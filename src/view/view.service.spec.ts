@@ -7,6 +7,7 @@ import type { Mocked } from 'vitest';
 
 const trades: SourceDefinition = {
   name: 'trades',
+  view: 'trades',
   primaryKeyField: 'id',
   fields: [{ name: 'id', type: PostgresType.Int4 }],
 };

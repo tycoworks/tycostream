@@ -41,6 +41,12 @@ export default registerAs('sources', (): SourceConfiguration => {
       throw new Error('Invalid schema file: must contain a "sources" section');
     }
 
+    if (!yamlData.api || Object.keys(yamlData.api).length === 0) {
+      throw new Error(
+        'Invalid schema file: must contain an "api" section naming at least one source to serve',
+      );
+    }
+
     // Parse enum definitions if present
     if (yamlData.enums) {
       for (const [enumName, values] of Object.entries(yamlData.enums)) {
@@ -54,7 +60,8 @@ export default registerAs('sources', (): SourceConfiguration => {
       }
     }
 
-    // Parse each source
+    // Parse each source, as the database has it
+    const parsed = new Map<string, SourceDefinition>();
     for (const [sourceName, sourceConfig] of Object.entries(yamlData.sources)) {
       if (!sourceConfig.primary_key) {
         throw new Error(
@@ -76,6 +83,22 @@ export default registerAs('sources', (): SourceConfiguration => {
         throw new Error(
           `Primary key '${sourceConfig.primary_key}' not found in columns for source '${sourceName}'`,
         );
+      }
+
+      // Verify each foreign key's column, and the source it references
+      for (const [column, referenced] of Object.entries(
+        sourceConfig.foreign_keys ?? {},
+      )) {
+        if (!sourceConfig.columns[column]) {
+          throw new Error(
+            `Foreign key '${column}' not found in columns for source '${sourceName}'`,
+          );
+        }
+        if (!yamlData.sources[referenced]) {
+          throw new Error(
+            `Foreign key '${column}' of source '${sourceName}' references unknown source '${referenced}'`,
+          );
+        }
       }
 
       // Build field list with type resolution
@@ -109,29 +132,39 @@ export default registerAs('sources', (): SourceConfiguration => {
         },
       );
 
-      sources.set(sourceName, {
+      parsed.set(sourceName, {
         name: sourceName,
+        view: sourceName,
         primaryKeyField: sourceConfig.primary_key,
         fields,
         relationships: new Map(),
       });
     }
 
-    // Relationships, once every source a foreign key can reference exists
-    for (const [sourceName, sourceConfig] of Object.entries(yamlData.sources)) {
-      addRelationships(sources.get(sourceName)!, sourceConfig, sources);
+    // Each name the API serves, reading its source
+    for (const [apiName, sourceName] of Object.entries(yamlData.api)) {
+      const source = parsed.get(sourceName);
+      if (!source) {
+        throw new Error(
+          `API name '${apiName}' reads unknown source '${sourceName}'`,
+        );
+      }
+      sources.set(apiName, {
+        ...source,
+        name: apiName,
+        view: sourceName,
+        relationships: new Map(),
+      });
+    }
+
+    // Relationships, between the names the API serves
+    for (const source of sources.values()) {
+      addRelationships(source, yamlData.sources[source.view], sources);
     }
 
     logger.log(
       `Loaded ${sources.size} source definitions: ${Array.from(sources.keys()).join(', ')}`,
     );
-
-    // Fail if no sources were loaded
-    if (sources.size === 0) {
-      throw new Error(
-        'No source definitions found in schema file. At least one source must be defined.',
-      );
-    }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       logger.error(`Schema file not found at ${schemaPath}`);
@@ -167,8 +200,8 @@ function readColumnType(typeName: string): PostgresType {
 }
 
 /**
- * Adds both relationships each of a source's foreign keys gives. The column
- * must be the source's own, and the source it references must exist.
+ * Adds both relationships each of a source's foreign keys gives, to each name
+ * the API serves the referenced source under
  */
 function addRelationships(
   source: SourceDefinition,
@@ -178,18 +211,11 @@ function addRelationships(
   for (const [column, referenced] of Object.entries(
     sourceConfig.foreign_keys ?? {},
   )) {
-    if (!sourceConfig.columns[column]) {
-      throw new Error(
-        `Foreign key '${column}' not found in columns for source '${source.name}'`,
-      );
+    for (const target of sources.values()) {
+      if (target.view === referenced) {
+        addForeignKey(source, column, target);
+      }
     }
-    const target = sources.get(referenced);
-    if (!target) {
-      throw new Error(
-        `Foreign key '${column}' of source '${source.name}' references unknown source '${referenced}'`,
-      );
-    }
-    addForeignKey(source, column, target);
   }
 }
 

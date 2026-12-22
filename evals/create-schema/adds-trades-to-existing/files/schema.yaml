@@ -9,3 +9,6 @@ sources:
       market_value: numeric
       avg_cost_basis: numeric
       theoretical_pnl: numeric
+
+api:
+  positions: positions

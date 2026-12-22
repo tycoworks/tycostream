@@ -19,3 +19,6 @@ sources:
       value: float8
       status: status      # Enum field
       department: department  # Enum field
+
+api:
+  stress_test: stress_test

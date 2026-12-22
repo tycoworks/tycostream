@@ -13,6 +13,7 @@ const rank = { name: 'rank', values: ['bronze', 'silver', 'gold', 'platinum'] };
 
 const users: SourceDefinition = {
   name: 'users',
+  view: 'users',
   primaryKeyField: 'id',
   fields: [
     { name: 'id', type: PostgresType.Int4 },
@@ -26,6 +27,7 @@ const users: SourceDefinition = {
 // the next by a foreign key
 const instruments: SourceDefinition = {
   name: 'instruments',
+  view: 'instruments',
   primaryKeyField: 'id',
   fields: [
     { name: 'id', type: PostgresType.Int4 },
@@ -35,6 +37,7 @@ const instruments: SourceDefinition = {
 };
 const positions: SourceDefinition = {
   name: 'positions',
+  view: 'positions',
   primaryKeyField: 'instrument_id',
   fields: [
     { name: 'instrument_id', type: PostgresType.Int4 },
@@ -46,6 +49,7 @@ const positions: SourceDefinition = {
 };
 const trades: SourceDefinition = {
   name: 'trades',
+  view: 'trades',
   primaryKeyField: 'id',
   fields: [
     { name: 'id', type: PostgresType.Int4 },
@@ -59,6 +63,7 @@ const trades: SourceDefinition = {
 // the position references by a column that isn't its key
 const accounts: SourceDefinition = {
   name: 'accounts',
+  view: 'accounts',
   primaryKeyField: 'id',
   fields: [
     { name: 'id', type: PostgresType.Int4 },
@@ -68,6 +73,7 @@ const accounts: SourceDefinition = {
 };
 const currencies: SourceDefinition = {
   name: 'currencies',
+  view: 'currencies',
   primaryKeyField: 'code',
   fields: [
     { name: 'code', type: PostgresType.Text },
@@ -131,6 +137,18 @@ describe('Statement', () => {
           'from "__source_0" as "__source_0" order by "__row_number"',
         parameters: [],
       });
+    });
+
+    it("should read the view a source names, under the source's own name", () => {
+      const openUsers: SourceDefinition = {
+        ...users,
+        name: 'open_users',
+        view: 'users',
+      };
+
+      expect(sourceRowsOf(openUsers).sql).toBe(
+        SELECT.replace('"users" as "users"', '"users" as "open_users"'),
+      );
     });
 
     it("should read a subscription's rows the same way, with no numbers, as its rows come unordered", () => {
@@ -230,6 +248,7 @@ describe('Statement', () => {
     it('should quote source and column names that contain quotes', () => {
       const source: SourceDefinition = {
         name: 'odd"view',
+        view: 'odd"view',
         primaryKeyField: 'we"ird',
         fields: [{ name: 'we"ird', type: PostgresType.Text }],
       };
@@ -277,6 +296,30 @@ describe('Statement', () => {
           'from "__source_0" as "__source_0"',
         parameters: [0, 50, 10],
       });
+    });
+
+    it("should join a related row from its source's view, under the path's alias", () => {
+      const openPositions: SourceDefinition = {
+        ...positions,
+        name: 'open_positions',
+        view: 'positions',
+        relationships: new Map(),
+      };
+      const tradesOfOpen: SourceDefinition = {
+        ...trades,
+        relationships: new Map(),
+      };
+      addForeignKey(tradesOfOpen, 'instrument_id', openPositions);
+
+      const { sql } = new Statement(
+        tradesOfOpen,
+        { relationships: { open_positions: { columns: ['symbol'] } } },
+        StreamMode.Live,
+      );
+
+      expect(sql).toContain(
+        'left join "positions" as "open_positions" on "open_positions"."instrument_id" = "__rows"."instrument_id"',
+      );
     });
 
     it("should number a query's rows inside the source's rows, before the joins, and order the statement by those numbers", () => {
@@ -491,6 +534,28 @@ describe('Statement', () => {
 
       expect(sql).toContain(
         'where "trades"."instrument_id" = "__source_0"."positions.instrument_id"',
+      );
+    });
+
+    it('should read a related source from its view, under its own name, matched on the parent', () => {
+      const openTrades: SourceDefinition = {
+        ...trades,
+        name: 'open_trades',
+        view: 'trades',
+        relationships: new Map(),
+      };
+      const parent: SourceDefinition = {
+        ...positions,
+        relationships: new Map(),
+      };
+      addForeignKey(openTrades, 'instrument_id', parent);
+
+      const { sql } = queryOf(parent, {
+        relationships: { open_trades: { columns: ['quantity'] } },
+      });
+
+      expect(sql).toContain(
+        'from "trades" as "open_trades" where "open_trades"."instrument_id" = "__source_0"."instrument_id"',
       );
     });
 

@@ -4,7 +4,7 @@ tycostream generates a GraphQL API from your `schema.yaml`. The examples use the
 
 ## Queries and subscriptions
 
-tycostream creates a query and a subscription for each source in your `schema.yaml`. A query returns the rows at the time of the query, whereas a subscription sends a snapshot, then each change as it happens. For example, tycostream generates:
+tycostream creates a query and a subscription for each name in the `api` section of your `schema.yaml`. A query returns the rows at the time of the query, whereas a subscription sends a snapshot, then each change as it happens. For example, tycostream generates:
 
 ```graphql
 type query_root {
@@ -24,7 +24,7 @@ type positions_update {
 
 Each column becomes a field, and only the primary key is non-null.
 
-tycostream creates a nested field on both sources for each foreign key in your `schema.yaml`. For example:
+tycostream creates a nested field on both sources for each foreign key in your `schema.yaml` between two sources the API serves. For example:
 
 ```graphql
 type trades {

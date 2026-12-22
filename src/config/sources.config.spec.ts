@@ -24,6 +24,9 @@ sources:
       instrument_id: int4
       symbol: text
       net_position: int8
+api:
+  trades: trades
+  live_pnl: live_pnl
 `;
 
   afterEach(() => {
@@ -33,6 +36,7 @@ sources:
   it('should load source definitions from YAML', () => {
     (fs.readFileSync as Mock).mockReturnValue(mockYamlContent);
     (yaml.load as Mock).mockReturnValue({
+      api: { trades: 'trades', live_pnl: 'live_pnl' },
       sources: {
         trades: {
           primary_key: 'id',
@@ -77,7 +81,10 @@ sources:
     };
     const load = (trades: object) => {
       (fs.readFileSync as Mock).mockReturnValue('');
-      (yaml.load as Mock).mockReturnValue({ sources: { trades, positions } });
+      (yaml.load as Mock).mockReturnValue({
+        api: { trades: 'trades', positions: 'positions' },
+        sources: { trades, positions },
+      });
       return sourcesConfig();
     };
 
@@ -133,6 +140,7 @@ sources:
     it('should throw on a foreign key from a source to itself, whose two relationships would share its name', () => {
       (fs.readFileSync as Mock).mockReturnValue('');
       (yaml.load as Mock).mockReturnValue({
+        api: { orders: 'orders' },
         sources: {
           orders: {
             primary_key: 'id',
@@ -182,20 +190,116 @@ sources:
     expect(() => sourcesConfig()).toThrow('Schema file not found');
   });
 
-  it('should throw error when no sources are defined', () => {
-    (fs.readFileSync as Mock).mockReturnValue('sources: {}');
-    (yaml.load as Mock).mockReturnValue({
-      sources: {},
+  describe('api', () => {
+    const columns = { id: 'int4', instrument_id: 'int4' };
+    const load = (api: object | undefined, sources: object) => {
+      (fs.readFileSync as Mock).mockReturnValue('');
+      (yaml.load as Mock).mockReturnValue({ api, sources });
+      return sourcesConfig();
+    };
+    const positions = { primary_key: 'id', columns };
+    const trades = {
+      primary_key: 'id',
+      columns,
+      foreign_keys: { instrument_id: 'positions' },
+    };
+
+    it('should throw when the api section is missing or empty', () => {
+      for (const api of [undefined, {}]) {
+        expect(() => load(api, { positions })).toThrow(
+          'Invalid schema file: must contain an "api" section',
+        );
+      }
     });
 
-    expect(() => sourcesConfig()).toThrow(
-      'No source definitions found in schema file',
-    );
+    it('should throw on a name that reads an unknown source', () => {
+      expect(() => load({ open_positions: 'position' }, { positions })).toThrow(
+        "API name 'open_positions' reads unknown source 'position'",
+      );
+    });
+
+    it('should serve each name under its own, reading its source, and leave a source the api does not list unserved', () => {
+      const config = load(
+        { open_positions: 'positions' },
+        { positions, trades },
+      );
+
+      expect([...config.sources.keys()]).toEqual(['open_positions']);
+      expect(config.sources.get('open_positions')).toMatchObject({
+        name: 'open_positions',
+        view: 'positions',
+        primaryKeyField: 'id',
+      });
+    });
+
+    it('should still check a source the api does not list', () => {
+      expect(() =>
+        load(
+          { positions: 'positions' },
+          {
+            positions,
+            trades: { ...trades, foreign_keys: { missing: 'positions' } },
+          },
+        ),
+      ).toThrow(
+        "Foreign key 'missing' not found in columns for source 'trades'",
+      );
+    });
+
+    it('should serve one source under two names', () => {
+      const config = load(
+        { positions: 'positions', open_positions: 'positions' },
+        { positions },
+      );
+
+      expect(config.sources.get('positions')?.view).toBe('positions');
+      expect(config.sources.get('open_positions')?.view).toBe('positions');
+    });
+
+    it('should relate only names the api lists, by those names', () => {
+      const config = load(
+        { open_trades: 'trades', positions: 'positions' },
+        { positions, trades },
+      );
+
+      expect([
+        ...config.sources.get('open_trades')!.relationships!.keys(),
+      ]).toEqual(['positions']);
+      expect([
+        ...config.sources.get('positions')!.relationships!.keys(),
+      ]).toEqual(['open_trades']);
+
+      const unrelated = load({ positions: 'positions' }, { positions, trades });
+      expect(unrelated.sources.get('positions')!.relationships!.size).toBe(0);
+    });
+
+    it('should relate a source listed twice under each of its names', () => {
+      const config = load(
+        {
+          trades: 'trades',
+          open_positions: 'positions',
+          all_positions: 'positions',
+        },
+        { positions, trades },
+      );
+
+      expect([...config.sources.get('trades')!.relationships!.keys()]).toEqual([
+        'open_positions',
+        'all_positions',
+      ]);
+      expect([
+        ...config.sources.get('open_positions')!.relationships!.keys(),
+      ]).toEqual(['trades']);
+      expect([
+        ...config.sources.get('all_positions')!.relationships!.keys(),
+      ]).toEqual(['trades']);
+    });
   });
 
   it('should throw on invalid primary key', () => {
     (fs.readFileSync as Mock).mockReturnValue(mockYamlContent);
     (yaml.load as Mock).mockReturnValue({
+      api: { invalid: 'invalid' },
       sources: {
         invalid: {
           primary_key: 'missing_field',
@@ -214,6 +318,7 @@ sources:
   it('should throw error for invalid type names', () => {
     (fs.readFileSync as Mock).mockReturnValue('sources with invalid type');
     (yaml.load as Mock).mockReturnValue({
+      api: { test: 'test' },
       sources: {
         test: {
           primary_key: 'id',
@@ -234,6 +339,7 @@ sources:
   const loadColumnOfType = (typeName: string) => {
     (fs.readFileSync as Mock).mockReturnValue('one column');
     (yaml.load as Mock).mockReturnValue({
+      api: { test: 'test' },
       sources: { test: { primary_key: 'id', columns: { id: typeName } } },
     });
     return sourcesConfig().sources.get('test')!.fields[0];
@@ -274,6 +380,7 @@ sources:
         trade_side: ['buy', 'sell'],
         order_status: ['pending', 'filled', 'cancelled'],
       },
+      api: { trades: 'trades' },
       sources: {
         trades: {
           primary_key: 'id',
@@ -326,6 +433,7 @@ sources:
       enums: {
         empty_enum: [], // Invalid: empty array
       },
+      api: { test: 'test' },
       sources: {
         test: {
           primary_key: 'id',

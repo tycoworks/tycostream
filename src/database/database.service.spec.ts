@@ -39,6 +39,7 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const trades: SourceDefinition = {
   name: 'trades',
+  view: 'trades',
   primaryKeyField: 'id',
   fields: [
     { name: 'id', type: PostgresType.Int4 },

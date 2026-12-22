@@ -422,7 +422,7 @@ function sourceRows(
       [sql.id(column), SQL_DIRECTIONS[direction]] as const,
   );
   let rows = db
-    .selectFrom(sql.id(source.name).as(source.name))
+    .selectFrom(sql.id(source.view).as(source.name))
     .select(columns.map((column) => sql.id(column).as(column)));
   if (where && Object.keys(where).length > 0) {
     rows = rows.where((eb) => buildCondition(eb, where, fields));
@@ -458,7 +458,7 @@ function withRelatedRows(rows: Query, related: RelatedRow[]): Query {
   return related.reduce((query, { path, relationship, columns, holder }) => {
     const alias = pathName(path);
     return query
-      .leftJoin(sql.id(relationship.source.name).as(alias), (join) =>
+      .leftJoin(sql.id(relationship.source.view).as(alias), (join) =>
         join.on(
           sameValue(
             [alias, relationship.relatedColumn],

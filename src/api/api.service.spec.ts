@@ -20,6 +20,7 @@ describe('ApiService', () => {
 
   const testSourceDefinition: SourceDefinition = {
     name: 'test_source',
+    view: 'test_source',
     primaryKeyField: 'id',
     fields: [
       { name: 'id', type: PostgresType.Text },

@@ -38,6 +38,7 @@ describe('generateSchema', () => {
         'trades',
         {
           name: 'trades',
+          view: 'trades',
           primaryKeyField: 'id',
           fields: [{ name: 'id', type: PostgresType.Int4 }],
         },
@@ -74,7 +75,12 @@ describe('generateSchema', () => {
       type: PostgresType,
     ): [string, SourceDefinition] => [
       name,
-      { name, primaryKeyField: 'id', fields: [{ name: 'id', type }] },
+      {
+        name,
+        view: name,
+        primaryKeyField: 'id',
+        fields: [{ name: 'id', type }],
+      },
     ];
     const schema = buildSchema(
       generateSchema(
@@ -109,6 +115,7 @@ describe('generateSchema', () => {
           'sides',
           {
             name: 'sides',
+            view: 'sides',
             primaryKeyField: 'side',
             fields: [{ name: 'side', type: PostgresType.Text, enumType: side }],
           },
@@ -131,6 +138,7 @@ describe('generateSchema', () => {
               'trades',
               {
                 name: 'trades',
+                view: 'trades',
                 primaryKeyField: 'id',
                 fields: [{ name: 'id', type: PostgresType.Int4 }],
               },
@@ -156,6 +164,7 @@ describe('generateSchema', () => {
         'trades',
         {
           name: 'trades',
+          view: 'trades',
           primaryKeyField: 'id',
           fields: [
             { name: 'id', type: PostgresType.Int4 },
@@ -205,6 +214,7 @@ describe('generateSchema', () => {
         'trades',
         {
           name: 'trades',
+          view: 'trades',
           primaryKeyField: 'id',
           fields: [
             { name: 'id', type: PostgresType.Int4 },
@@ -232,6 +242,7 @@ describe('generateSchema', () => {
     // One view, since a schema with no subscription fields isn't valid
     const trades: SourceDefinition = {
       name: 'trades',
+      view: 'trades',
       primaryKeyField: 'id',
       fields: [
         { name: 'id', type: PostgresType.Int4 },
@@ -293,6 +304,7 @@ describe('generateSchema', () => {
         'trades',
         {
           name: 'trades',
+          view: 'trades',
           primaryKeyField: 'id',
           fields: [
             { name: 'id', type: PostgresType.Int4 },
@@ -323,6 +335,7 @@ describe('generateSchema', () => {
         'trades',
         {
           name: 'trades',
+          view: 'trades',
           primaryKeyField: 'id',
           fields: [
             { name: 'id', type: PostgresType.Int4 },
@@ -354,11 +367,12 @@ describe('generateSchema', () => {
     );
   });
 
-  describe('relationships', () => {
-    // Positions and their trades, as a trade's foreign key relates them
-    const positionsAndTrades = (tradeColumn = 'quantity') => {
-      const positions: SourceDefinition = {
-        name: 'positions',
+  describe('a source read from another view', () => {
+    // open_positions reads the positions view, and its trades relate to it
+    const served = () => {
+      const openPositions: SourceDefinition = {
+        name: 'open_positions',
+        view: 'positions',
         primaryKeyField: 'instrument_id',
         fields: [
           { name: 'instrument_id', type: PostgresType.Int4 },
@@ -368,6 +382,68 @@ describe('generateSchema', () => {
       };
       const trades: SourceDefinition = {
         name: 'trades',
+        view: 'trades',
+        primaryKeyField: 'id',
+        fields: [
+          { name: 'id', type: PostgresType.Int4 },
+          { name: 'instrument_id', type: PostgresType.Int4 },
+        ],
+        relationships: new Map(),
+      };
+      addForeignKey(trades, 'instrument_id', openPositions);
+      return generateSchema(
+        createConfig(
+          new Map([
+            ['open_positions', openPositions],
+            ['trades', trades],
+          ]),
+        ),
+      );
+    };
+
+    it("should name its fields, types and inputs after the source's name, never its view", () => {
+      const schema = served();
+
+      expect(schema).toContain('type open_positions {');
+      expect(schema).toContain('type open_positions_update {');
+      expect(schema).toContain('input open_positions_bool_exp {');
+      expect(schema).toContain('input open_positions_order_by {');
+      expect(schema).toContain(
+        'open_positions(where: open_positions_bool_exp, order_by: [open_positions_order_by!], limit: Int, offset: Int): [open_positions_update!]!',
+      );
+      expect(schema).not.toMatch(/(?<!open_)positions_/);
+    });
+
+    it('should name the relationships to it after the source too', () => {
+      const built = buildSchema(served());
+      const fieldOf = (type: string, field: string) =>
+        (built.getType(type) as GraphQLObjectType).getFields()[field];
+
+      expect(fieldOf('trades', 'open_positions').type.toString()).toBe(
+        'open_positions',
+      );
+      expect(fieldOf('open_positions', 'trades').type.toString()).toBe(
+        '[trades!]!',
+      );
+    });
+  });
+
+  describe('relationships', () => {
+    // Positions and their trades, as a trade's foreign key relates them
+    const positionsAndTrades = (tradeColumn = 'quantity') => {
+      const positions: SourceDefinition = {
+        name: 'positions',
+        view: 'positions',
+        primaryKeyField: 'instrument_id',
+        fields: [
+          { name: 'instrument_id', type: PostgresType.Int4 },
+          { name: 'symbol', type: PostgresType.Text },
+        ],
+        relationships: new Map(),
+      };
+      const trades: SourceDefinition = {
+        name: 'trades',
+        view: 'trades',
         primaryKeyField: 'id',
         fields: [
           { name: 'id', type: PostgresType.Int4 },
@@ -431,6 +507,7 @@ describe('generateSchema', () => {
       const positions = config.sources.get('positions')!;
       const data: SourceDefinition = {
         name: 'data',
+        view: 'data',
         primaryKeyField: 'id',
         fields: [
           { name: 'id', type: PostgresType.Int4 },
@@ -480,6 +557,7 @@ describe('generateSchema', () => {
         'every_type',
         {
           name: 'every_type',
+          view: 'every_type',
           primaryKeyField: 'c0',
           fields: scalars.map(([type], i) => ({ name: `c${i}`, ...type })),
         },
@@ -501,6 +579,7 @@ describe('generateSchema', () => {
         'texts',
         {
           name: 'texts',
+          view: 'texts',
           primaryKeyField: 'id',
           fields: [
             { name: 'id', type: PostgresType.Int4 },
@@ -527,6 +606,7 @@ describe('generateSchema', () => {
         'live_pnl',
         {
           name: 'live_pnl',
+          view: 'live_pnl',
           primaryKeyField: 'account_id',
           fields: [
             { name: 'account_id', type: PostgresType.Int4 },
@@ -553,6 +633,7 @@ describe('generateSchema', () => {
         'events',
         {
           name: 'events',
+          view: 'events',
           primaryKeyField: 'id',
           fields: [
             { name: 'id', type: PostgresType.Int4 },
@@ -574,6 +655,7 @@ describe('generateSchema', () => {
         'custom',
         {
           name: 'custom',
+          view: 'custom',
           primaryKeyField: 'id',
           fields: [
             { name: 'id', type: PostgresType.Int4 },
@@ -602,6 +684,7 @@ describe('generateSchema', () => {
         'trades',
         {
           name: 'trades',
+          view: 'trades',
           primaryKeyField: 'id',
           fields: [
             { name: 'id', type: PostgresType.Int4 },
@@ -667,6 +750,7 @@ describe('generateSchema', () => {
         'tasks',
         {
           name: 'tasks',
+          view: 'tasks',
           primaryKeyField: 'id',
           fields: [
             { name: 'id', type: PostgresType.Int4 },
@@ -711,6 +795,7 @@ describe('generateSchema', () => {
         'source1',
         {
           name: 'source1',
+          view: 'source1',
           primaryKeyField: 'id',
           fields: [
             { name: 'id', type: PostgresType.Int4 },
@@ -722,6 +807,7 @@ describe('generateSchema', () => {
         'source2',
         {
           name: 'source2',
+          view: 'source2',
           primaryKeyField: 'id',
           fields: [
             { name: 'id', type: PostgresType.Int4 },
