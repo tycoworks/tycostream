@@ -15,7 +15,8 @@ export interface EnumType {
  * Represents a single field/column in a data source
  */
 export interface SourceField {
-  name: string;
+  name: string; // Its name in the API
+  column: string; // The column's name in the database
   type: PostgresType; // The column's Postgres type
   enumType?: EnumType; // Present when this field is an enum
 }
@@ -77,11 +78,12 @@ export interface YamlSourceConfig {
 
 /**
  * Structure of a single name in the api section of the YAML file: the source
- * it reads, and what the API serves it as
+ * it reads, what the API serves it as, and the source's columns it renames
  */
 export interface YamlApiConfig {
   source: string;
   serve: string[];
+  columns?: Record<string, string>; // Each renamed column's name in the API, by its name in the source
 }
 
 /**

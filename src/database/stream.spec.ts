@@ -17,7 +17,7 @@ const TRADES: SourceDefinition = {
   view: 'trades',
   serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'id',
-  fields: [{ name: 'id', type: PostgresType.Int4 }],
+  fields: [{ name: 'id', column: 'id', type: PostgresType.Int4 }],
 };
 
 const insert = (id: number): RowUpdateEvent => ({

@@ -22,7 +22,7 @@ const logger = new Logger('SourcesConfig');
 
 // A source as schema.yaml lists it: its primary key and its fields
 interface ParsedSource {
-  primaryKeyField: string;
+  primaryKey: string;
   fields: SourceField[];
 }
 
@@ -119,13 +119,14 @@ export default registerAs('sources', (): SourceConfiguration => {
             // This is an enum field
             field = {
               name,
+              column: name,
               type: PostgresType.Text, // Enums are text in the database
               enumType: enumDef,
             };
           } else {
             // Not an enum, so a Postgres type
             try {
-              field = { name, type: readColumnType(typeString) };
+              field = { name, column: name, type: readColumnType(typeString) };
             } catch (error) {
               // Provide better error context
               throw new Error(
@@ -140,7 +141,7 @@ export default registerAs('sources', (): SourceConfiguration => {
       );
 
       parsed.set(sourceName, {
-        primaryKeyField: sourceConfig.primary_key,
+        primaryKey: sourceConfig.primary_key,
         fields,
       });
     }
@@ -169,12 +170,39 @@ export default registerAs('sources', (): SourceConfiguration => {
           `API name '${apiName}' reads unknown source '${sourceName}'`,
         );
       }
+      const names = new Map(Object.entries(apiConfig.columns ?? {}));
+      for (const [column, name] of names) {
+        if (!source.fields.some((field) => field.column === column)) {
+          throw new Error(
+            `API name '${apiName}' renames unknown column '${column}' of source '${sourceName}'`,
+          );
+        }
+        if (typeof name !== 'string' || name === '') {
+          throw new Error(
+            `API name '${apiName}' must give column '${column}' a non-empty name`,
+          );
+        }
+      }
+      // Each column under its name in the API, which only one may have
+      const fields = source.fields.map((field) => ({
+        ...field,
+        name: names.get(field.column) ?? field.column,
+      }));
+      const byName = new Map<string, string>();
+      for (const field of fields) {
+        if (byName.has(field.name)) {
+          throw new Error(
+            `API name '${apiName}' would have two fields named '${field.name}': columns '${byName.get(field.name)}' and '${field.column}'`,
+          );
+        }
+        byName.set(field.name, field.column);
+      }
       sources.set(apiName, {
         name: apiName,
         view: sourceName,
         serve: serve.map((value) => readOperationType(apiName, value)),
-        primaryKeyField: source.primaryKeyField,
-        fields: source.fields,
+        primaryKeyField: names.get(source.primaryKey) ?? source.primaryKey,
+        fields,
         relationships: new Map(),
       });
     }
@@ -266,15 +294,18 @@ export function addForeignKey(
   column: string,
   target: SourceDefinition,
 ): void {
+  const key = target.fields.find(
+    (field) => field.name === target.primaryKeyField,
+  )!.column;
   relate(source, target.name, {
     source: target,
     column,
-    relatedColumn: target.primaryKeyField,
+    relatedColumn: key,
     many: false,
   });
   relate(target, source.name, {
     source,
-    column: target.primaryKeyField,
+    column: key,
     relatedColumn: column,
     many: true,
   });

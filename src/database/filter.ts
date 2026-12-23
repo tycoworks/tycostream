@@ -88,7 +88,7 @@ function buildComparisons(
   field: SourceField,
   comparison: FieldComparison,
 ): Condition[] {
-  const column = sql.id(field.name);
+  const column = sql.id(field.column);
   const enumValues = field.enumType?.values;
 
   return Object.entries(comparison).map(([key, value]) => {

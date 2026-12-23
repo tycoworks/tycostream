@@ -44,8 +44,8 @@ const trades: SourceDefinition = {
   serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'id',
   fields: [
-    { name: 'id', type: PostgresType.Int4 },
-    { name: 'symbol', type: PostgresType.Text },
+    { name: 'id', column: 'id', type: PostgresType.Int4 },
+    { name: 'symbol', column: 'symbol', type: PostgresType.Text },
   ],
 };
 

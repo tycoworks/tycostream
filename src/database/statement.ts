@@ -27,7 +27,7 @@ import type { RawRow } from './postgres.js';
 
 /**
  * The names the statement adds of its own. GraphQL reserves names starting
- * with __, so none can be a source's, a column's or a path's.
+ * with __, so none can be a source's, a field's or a path's.
  */
 enum StatementName {
   Source = '__source', // A row's source's number, and its CTE: __source_0
@@ -55,7 +55,7 @@ export interface UnpackedRow {
 interface RelatedRow {
   path: string[];
   relationship: Relationship;
-  columns: string[];
+  columns: SourceField[];
   holder: string; // The alias of the row it's joined onto
 }
 
@@ -76,6 +76,14 @@ interface Plan {
   relatedSources: RelatedSource[];
 }
 
+// A column of a source's CTE, and the field of its row's JSON that holds it,
+// a related row's each named by its path
+interface RowColumn {
+  field: string;
+  column: string;
+  type: PostgresType;
+}
+
 // A source the statement reads as rows of its own: the selected rows, or a
 // related source in them at any depth, read for each row of its parent
 interface SelectedSource {
@@ -83,9 +91,9 @@ interface SelectedSource {
   path: string[]; // The fields from a selected row to the source; none for the selected rows
   source: SourceDefinition;
   selection: Selection;
-  own: string[]; // Its own selected columns
+  own: SourceField[]; // Its own selected columns
   related: RelatedRow[];
-  types: Map<string, PostgresType>; // Its columns, each with its type
+  columns: RowColumn[]; // Its row's columns
   // Its CTE's columns holding its keys, its parent's then its own, each with
   // its type
   keyTypes: Map<string, PostgresType>;
@@ -180,7 +188,7 @@ export class Statement {
    * too.
    */
   unpack(raw: RawRow): UnpackedRow {
-    const { path, source, types, keyTypes } =
+    const { path, source, columns, keyTypes } =
       this.sources[raw[StatementName.Source] as number];
     const keys = raw[StatementName.Keys] as (string | null)[];
     const values = raw[StatementName.Row] as Record<string, string | null>;
@@ -189,9 +197,9 @@ export class Statement {
       keys: [...keyTypes.values()].map((type, at) => parseText(type, keys[at])),
       keyField: source.primaryKeyField,
       row: Object.fromEntries(
-        [...types].map(([column, type]) => [
-          column,
-          parseText(type, values[column] ?? null),
+        columns.map(({ field, type }) => [
+          field,
+          parseText(type, values[field] ?? null),
         ]),
       ),
     };
@@ -223,7 +231,7 @@ function sourcesOf(
       selection,
       own,
       related,
-      types: typesOf(source, own, related),
+      columns: columnsOf(own, related),
       keyTypes: keyTypesOf(source, fields, parent?.of),
       parent,
     };
@@ -273,26 +281,20 @@ function plan(
   return planned;
 }
 
-// The statement's columns, each with its type: the source's own, then each
-// related row's, named by its path
-function typesOf(
-  source: SourceDefinition,
-  own: string[],
-  related: RelatedRow[],
-): Map<string, PostgresType> {
-  const typed = (of: SourceDefinition, columns: string[], path: string[]) => {
-    const fields = fieldsOf(of);
-    return columns.map((column): [string, PostgresType] => [
-      pathName([...path, column]),
-      fields.get(column)!.type,
-    ]);
-  };
-  return new Map([
-    ...typed(source, own, []),
-    ...related.flatMap(({ path, relationship, columns }) =>
-      typed(relationship.source, columns, path),
-    ),
-  ]);
+// The statement's columns, each with the field of its row's JSON that holds
+// it, and its type: the source's own, then each related row's, both named by
+// its path
+function columnsOf(own: SourceField[], related: RelatedRow[]): RowColumn[] {
+  const named = (fields: SourceField[], path: string[]) =>
+    fields.map(({ name, column, type }) => ({
+      field: pathName([...path, name]),
+      column: pathName([...path, column]),
+      type,
+    }));
+  return [
+    ...named(own, []),
+    ...related.flatMap(({ path, columns }) => named(columns, path)),
+  ];
 }
 
 // A source's key columns in its CTE, each with its type: a related source's
@@ -302,11 +304,12 @@ function keyTypesOf(
   fields: Map<string, SourceField>,
   parent?: SelectedSource,
 ): Map<string, PostgresType> {
+  const key = fields.get(source.primaryKeyField)!;
   return new Map([
     ...[...(parent?.keyTypes.values() ?? [])].map(
       (type, at): [string, PostgresType] => [carriedKey(at), type],
     ),
-    [source.primaryKeyField, fields.get(source.primaryKeyField)!.type],
+    [key.column, key.type],
   ]);
 }
 
@@ -353,7 +356,7 @@ function statementOf(sources: SelectedSource[], numbered: boolean): Query {
           ? [sql.id(name, StatementName.RowNumber).as(StatementName.RowNumber)]
           : []),
         keysOf(name, [...selected.keyTypes.keys()]).as(StatementName.Keys),
-        rowOf(name, [...selected.types.keys()]).as(StatementName.Row),
+        rowOf(name, selected.columns).as(StatementName.Row),
       ]);
   };
   const [first, ...rest] = sources;
@@ -413,10 +416,14 @@ function sourceRows(
   const fields = fieldsOf(source);
   // A related row's join needs its column on the source's row, selected or
   // not; it stays out of the row's JSON
-  const columns = selectedColumns(source, fields, [
-    ...own,
-    ...joinColumns(related),
-  ]);
+  const joined = joinColumns(related);
+  const columns = source.fields
+    .filter(
+      (field) =>
+        own.some(({ column }) => column === field.column) ||
+        joined.includes(field.column),
+    )
+    .map((field) => field.column);
   const order = orderedColumns(orderBy, fields).map(
     ([column, direction]) =>
       [sql.id(column), SQL_DIRECTIONS[direction]] as const,
@@ -467,7 +474,7 @@ function withRelatedRows(rows: Query, related: RelatedRow[]): Query {
         ),
       )
       .select(
-        columns.map((column) =>
+        columns.map(({ column }) =>
           sql.id(alias, column).as(pathName([...path, column])),
         ),
       );
@@ -483,13 +490,14 @@ function joinColumns(related: RelatedRow[]): string[] {
 }
 
 // A row of a source's rows, from their CTE: one JSON object of its columns,
-// each value as the text the database would send for it, so tycostream parses
-// it as it would the column's. Native JSON values would differ: a float of
-// 1e39 or more, or infinite, raises an error, and timestamps aren't ISO.
-function rowOf(name: string, columns: string[]): RawBuilder<unknown> {
+// each under its field's name, as the API names it, and each value as the
+// text the database would send for it, so tycostream parses it as it would
+// the column's. Native JSON values would differ: a float of 1e39 or more, or
+// infinite, raises an error, and timestamps aren't ISO.
+function rowOf(name: string, columns: RowColumn[]): RawBuilder<unknown> {
   return jsonbBuildObject(
     Object.fromEntries(
-      columns.map((column) => [column, asText(sql.id(name, column))]),
+      columns.map(({ field, column }) => [field, asText(sql.id(name, column))]),
     ),
   );
 }
@@ -539,10 +547,9 @@ function selectedColumns(
   source: SourceDefinition,
   fields: Map<string, SourceField>,
   columns?: string[],
-): string[] {
-  const names = source.fields.map((field) => field.name);
+): SourceField[] {
   if (columns === undefined) {
-    return names;
+    return source.fields;
   }
   for (const column of columns) {
     if (!fields.has(column)) {
@@ -550,7 +557,7 @@ function selectedColumns(
     }
   }
   const wanted = new Set([source.primaryKeyField, ...columns]);
-  return names.filter((name) => wanted.has(name));
+  return source.fields.filter((field) => wanted.has(field.name));
 }
 
 // The ordering's columns and directions, in turn, each a column of the source
@@ -558,13 +565,15 @@ function orderedColumns(
   orderBy: OrderBy = [],
   fields: Map<string, SourceField>,
 ): [string, OrderDirection][] {
-  const columns = orderBy.flatMap((item) => Object.entries(item));
-  for (const [column] of columns) {
-    if (!fields.has(column)) {
-      throw new Error(`Unknown field '${column}' to order by`);
-    }
-  }
-  return columns;
+  return orderBy
+    .flatMap((item) => Object.entries(item))
+    .map(([name, direction]): [string, OrderDirection] => {
+      const field = fields.get(name);
+      if (!field) {
+        throw new Error(`Unknown field '${name}' to order by`);
+      }
+      return [field.column, direction];
+    });
 }
 
 function checkNotNegative(argument: string, value: number): number {

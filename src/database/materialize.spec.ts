@@ -55,8 +55,8 @@ const progress = (timestamp: number): RawRow => ({
 
 describe('MaterializeAdapter', () => {
   const idAndName = source([
-    { name: 'id', type: PostgresType.Int4 },
-    { name: 'name', type: PostgresType.Text },
+    { name: 'id', column: 'id', type: PostgresType.Int4 },
+    { name: 'name', column: 'name', type: PostgresType.Text },
   ]);
 
   // A connection whose FETCHes return the given rows, one list per FETCH,
@@ -255,8 +255,8 @@ describe('MaterializeAdapter', () => {
 
     it('should keep two live streams on the one adapter apart, each with its own source and rows', async () => {
       const prices = source([
-        { name: 'symbol', type: PostgresType.Text },
-        { name: 'price', type: PostgresType.Float8 },
+        { name: 'symbol', column: 'symbol', type: PostgresType.Text },
+        { name: 'price', column: 'price', type: PostgresType.Float8 },
       ]);
       const first = fakeClient([
         [change(1, 1, { id: 1, name: 'a' })],

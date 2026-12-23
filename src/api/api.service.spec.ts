@@ -25,9 +25,9 @@ describe('ApiService', () => {
     serve: [OperationType.Query, OperationType.Subscription],
     primaryKeyField: 'id',
     fields: [
-      { name: 'id', type: PostgresType.Text },
-      { name: 'name', type: PostgresType.Text },
-      { name: 'value', type: PostgresType.Int4 },
+      { name: 'id', column: 'id', type: PostgresType.Text },
+      { name: 'name', column: 'name', type: PostgresType.Text },
+      { name: 'value', column: 'value', type: PostgresType.Int4 },
     ],
   };
   const ROW = { id: '1', name: 'test', value: 7 };

@@ -29,13 +29,13 @@ const tradesTable = (name: string): SourceDefinition => ({
   serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'id',
   fields: [
-    { name: 'id', type: PostgresType.Int4 },
-    { name: 'symbol', type: PostgresType.Text },
-    { name: 'qty', type: PostgresType.Float8 },
-    { name: 'big', type: PostgresType.Int8 },
-    { name: 'live', type: PostgresType.Bool },
-    { name: 'at', type: PostgresType.Timestamp },
-    { name: 'price', type: PostgresType.Numeric },
+    { name: 'id', column: 'id', type: PostgresType.Int4 },
+    { name: 'symbol', column: 'symbol', type: PostgresType.Text },
+    { name: 'qty', column: 'qty', type: PostgresType.Float8 },
+    { name: 'big', column: 'big', type: PostgresType.Int8 },
+    { name: 'live', column: 'live', type: PostgresType.Bool },
+    { name: 'at', column: 'at', type: PostgresType.Timestamp },
+    { name: 'price', column: 'price', type: PostgresType.Numeric },
   ],
 });
 
@@ -264,9 +264,13 @@ describe('DatabaseService on Materialize', () => {
         serve: [OperationType.Query, OperationType.Subscription],
         primaryKeyField: 'id',
         fields: [
-          { name: 'id', type: PostgresType.Int4 },
-          { name: 'instrument_id', type: PostgresType.Int4 },
-          { name: 'quantity', type: PostgresType.Int4 },
+          { name: 'id', column: 'id', type: PostgresType.Int4 },
+          {
+            name: 'instrument_id',
+            column: 'instrument_id',
+            type: PostgresType.Int4,
+          },
+          { name: 'quantity', column: 'quantity', type: PostgresType.Int4 },
         ],
       };
       const positions: SourceDefinition = {
@@ -275,8 +279,12 @@ describe('DatabaseService on Materialize', () => {
         serve: [OperationType.Query, OperationType.Subscription],
         primaryKeyField: 'instrument_id',
         fields: [
-          { name: 'instrument_id', type: PostgresType.Int4 },
-          { name: 'symbol', type: PostgresType.Text },
+          {
+            name: 'instrument_id',
+            column: 'instrument_id',
+            type: PostgresType.Int4,
+          },
+          { name: 'symbol', column: 'symbol', type: PostgresType.Text },
         ],
         relationships: new Map([
           [
@@ -572,7 +580,7 @@ describe('DatabaseService on Materialize', () => {
       view: 'slow_count',
       serve: [OperationType.Query, OperationType.Subscription],
       primaryKeyField: 'id',
-      fields: [{ name: 'id', type: PostgresType.Int4 }],
+      fields: [{ name: 'id', column: 'id', type: PostgresType.Int4 }],
     };
     const queriesRunning = async () => {
       const result = await admin.query<{ n: string }>(

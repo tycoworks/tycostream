@@ -18,10 +18,10 @@ const users: SourceDefinition = {
   serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'id',
   fields: [
-    { name: 'id', type: PostgresType.Int4 },
-    { name: 'name', type: PostgresType.Text },
-    { name: 'active', type: PostgresType.Bool },
-    { name: 'rank', type: PostgresType.Text, enumType: rank },
+    { name: 'id', column: 'id', type: PostgresType.Int4 },
+    { name: 'name', column: 'name', type: PostgresType.Text },
+    { name: 'active', column: 'active', type: PostgresType.Bool },
+    { name: 'rank', column: 'rank', type: PostgresType.Text, enumType: rank },
   ],
 };
 
@@ -33,8 +33,8 @@ const instruments: SourceDefinition = {
   serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'id',
   fields: [
-    { name: 'id', type: PostgresType.Int4 },
-    { name: 'name', type: PostgresType.Text },
+    { name: 'id', column: 'id', type: PostgresType.Int4 },
+    { name: 'name', column: 'name', type: PostgresType.Text },
   ],
   relationships: new Map(),
 };
@@ -44,10 +44,10 @@ const positions: SourceDefinition = {
   serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'instrument_id',
   fields: [
-    { name: 'instrument_id', type: PostgresType.Int4 },
-    { name: 'symbol', type: PostgresType.Text },
-    { name: 'currency_code', type: PostgresType.Text },
-    { name: 'net_position', type: PostgresType.Int8 },
+    { name: 'instrument_id', column: 'instrument_id', type: PostgresType.Int4 },
+    { name: 'symbol', column: 'symbol', type: PostgresType.Text },
+    { name: 'currency_code', column: 'currency_code', type: PostgresType.Text },
+    { name: 'net_position', column: 'net_position', type: PostgresType.Int8 },
   ],
   relationships: new Map(),
 };
@@ -57,10 +57,10 @@ const trades: SourceDefinition = {
   serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'id',
   fields: [
-    { name: 'id', type: PostgresType.Int4 },
-    { name: 'instrument_id', type: PostgresType.Int4 },
-    { name: 'account_id', type: PostgresType.Int4 },
-    { name: 'quantity', type: PostgresType.Int4 },
+    { name: 'id', column: 'id', type: PostgresType.Int4 },
+    { name: 'instrument_id', column: 'instrument_id', type: PostgresType.Int4 },
+    { name: 'account_id', column: 'account_id', type: PostgresType.Int4 },
+    { name: 'quantity', column: 'quantity', type: PostgresType.Int4 },
   ],
   relationships: new Map(),
 };
@@ -72,8 +72,8 @@ const accounts: SourceDefinition = {
   serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'id',
   fields: [
-    { name: 'id', type: PostgresType.Int4 },
-    { name: 'name', type: PostgresType.Text },
+    { name: 'id', column: 'id', type: PostgresType.Int4 },
+    { name: 'name', column: 'name', type: PostgresType.Text },
   ],
   relationships: new Map(),
 };
@@ -83,8 +83,8 @@ const currencies: SourceDefinition = {
   serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'code',
   fields: [
-    { name: 'code', type: PostgresType.Text },
-    { name: 'name', type: PostgresType.Text },
+    { name: 'code', column: 'code', type: PostgresType.Text },
+    { name: 'name', column: 'name', type: PostgresType.Text },
   ],
   relationships: new Map(),
 };
@@ -258,7 +258,7 @@ describe('Statement', () => {
         view: 'odd"view',
         serve: [OperationType.Query, OperationType.Subscription],
         primaryKeyField: 'we"ird',
-        fields: [{ name: 'we"ird', type: PostgresType.Text }],
+        fields: [{ name: 'we"ird', column: 'we"ird', type: PostgresType.Text }],
       };
       expect(
         sourceRowsOf(source, { where: { 'we"ird': { _eq: 'x' } } }),
@@ -632,6 +632,118 @@ describe('Statement', () => {
           __row: { id: '8' },
         }),
       ).toMatchObject({ path: ['positions', 'trades'], keys: ['USD', 1, 8] });
+    });
+  });
+
+  describe('renamed columns', () => {
+    // Positions and their trades, as an API in camelCase names their columns
+    const renamedPositions: SourceDefinition = {
+      ...positions,
+      primaryKeyField: 'instrumentId',
+      fields: [
+        {
+          name: 'instrumentId',
+          column: 'instrument_id',
+          type: PostgresType.Int4,
+        },
+        { name: 'symbol', column: 'symbol', type: PostgresType.Text },
+        {
+          name: 'netPosition',
+          column: 'net_position',
+          type: PostgresType.Int8,
+        },
+      ],
+      relationships: new Map(),
+    };
+    const renamedTrades: SourceDefinition = {
+      ...trades,
+      fields: [
+        { name: 'id', column: 'id', type: PostgresType.Int4 },
+        {
+          name: 'instrumentId',
+          column: 'instrument_id',
+          type: PostgresType.Int4,
+        },
+        { name: 'quantity', column: 'quantity', type: PostgresType.Int4 },
+      ],
+      relationships: new Map(),
+    };
+    addForeignKey(renamedTrades, 'instrument_id', renamedPositions);
+
+    it("should select, filter, order and join each column by its name in the database, and give it in the row's JSON under its field's", () => {
+      expect(
+        new Statement(
+          renamedTrades,
+          {
+            columns: ['quantity'],
+            where: { instrumentId: { _eq: 1 } },
+            orderBy: [{ instrumentId: OrderDirection.Desc }],
+            relationships: { positions: { columns: ['netPosition'] } },
+          },
+          StreamMode.Live,
+        ),
+      ).toMatchObject({
+        sql:
+          'with "__source_0" as (select "__rows".*, ' +
+          '"positions"."instrument_id" as "positions.instrument_id", "positions"."net_position" as "positions.net_position" ' +
+          'from (select "id" as "id", "instrument_id" as "instrument_id", "quantity" as "quantity" ' +
+          'from "trades" as "trades" where "instrument_id" = $1 order by "instrument_id" desc) as "__rows" ' +
+          'left join "positions" as "positions" on "positions"."instrument_id" = "__rows"."instrument_id") ' +
+          'select 0 as "__source", jsonb_build_array(cast("__source_0"."id" as text)) as "__keys", jsonb_build_object(\'id\', cast("__source_0"."id" as text), ' +
+          '\'quantity\', cast("__source_0"."quantity" as text), ' +
+          '\'positions.instrumentId\', cast("__source_0"."positions.instrument_id" as text), ' +
+          '\'positions.netPosition\', cast("__source_0"."positions.net_position" as text)) as "__row" ' +
+          'from "__source_0" as "__source_0"',
+        parameters: [1],
+      });
+    });
+
+    it("should read a source's key, and match a related source's rows to it, by their columns in the database", () => {
+      const { sql } = queryOf(renamedPositions, {
+        columns: ['netPosition'],
+        relationships: { trades: { columns: ['instrumentId'] } },
+      });
+
+      expect(sql).toContain(
+        'jsonb_build_array(cast("__source_0"."instrument_id" as text)) as "__keys", ' +
+          'jsonb_build_object(\'instrumentId\', cast("__source_0"."instrument_id" as text), ' +
+          '\'netPosition\', cast("__source_0"."net_position" as text)) as "__row"',
+      );
+      expect(sql).toContain(
+        '"__source_1" as (select "__source_0"."instrument_id" as "__key_0", "__rows".* from "__source_0" as "__source_0" cross join lateral',
+      );
+      expect(sql).toContain(
+        'where "trades"."instrument_id" = "__source_0"."instrument_id"',
+      );
+    });
+
+    it("should unpack a row under its fields' names, its key's field as the API names it", () => {
+      expect(
+        queryOf(renamedPositions).unpack({
+          __source: 0,
+          __keys: ['1'],
+          __row: { instrumentId: '1', symbol: 'AAPL', netPosition: '600' },
+        }),
+      ).toEqual({
+        path: [],
+        keys: [1],
+        keyField: 'instrumentId',
+        row: { instrumentId: 1, symbol: 'AAPL', netPosition: 600 },
+      });
+    });
+
+    it('should refuse a renamed column by its name in the database', () => {
+      expect(() =>
+        queryOf(renamedPositions, { columns: ['net_position'] }),
+      ).toThrow("Unknown field 'net_position' to select");
+      expect(() =>
+        queryOf(renamedPositions, { where: { net_position: { _gt: 0 } } }),
+      ).toThrow("Unknown field 'net_position'");
+      expect(() =>
+        queryOf(renamedPositions, {
+          orderBy: [{ net_position: OrderDirection.Asc }],
+        }),
+      ).toThrow("Unknown field 'net_position' to order by");
     });
   });
 

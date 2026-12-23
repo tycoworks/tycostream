@@ -43,8 +43,8 @@ describe('readSnapshot', () => {
       serve: [OperationType.Query, OperationType.Subscription],
       primaryKeyField: 'id',
       fields: [
-        { name: 'id', type: PostgresType.Int4 },
-        { name: 'name', type: PostgresType.Text },
+        { name: 'id', column: 'id', type: PostgresType.Int4 },
+        { name: 'name', column: 'name', type: PostgresType.Text },
       ],
     },
     { where: { id: { _eq: 7 } } },
@@ -114,7 +114,7 @@ describe('readSnapshot', () => {
       view: 'positions',
       serve: [OperationType.Query, OperationType.Subscription],
       primaryKeyField: 'id',
-      fields: [{ name: 'id', type: PostgresType.Int4 }],
+      fields: [{ name: 'id', column: 'id', type: PostgresType.Int4 }],
       relationships: new Map(),
     };
     for (const name of ['trades', 'orders']) {
@@ -124,8 +124,12 @@ describe('readSnapshot', () => {
         serve: [OperationType.Query, OperationType.Subscription],
         primaryKeyField: 'id',
         fields: [
-          { name: 'id', type: PostgresType.Int4 },
-          { name: 'position_id', type: PostgresType.Int4 },
+          { name: 'id', column: 'id', type: PostgresType.Int4 },
+          {
+            name: 'position_id',
+            column: 'position_id',
+            type: PostgresType.Int4,
+          },
         ],
         relationships: new Map(),
       };

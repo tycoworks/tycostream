@@ -812,7 +812,7 @@ describe('Integration Test', () => {
 
       const response = await graphql(`
         {
-          open_positions(where: { instrument_id: { _eq: 90 } }) {
+          open_positions(where: { instrumentId: { _eq: 90 } }) {
             symbol
             open_trades {
               id
@@ -836,7 +836,7 @@ describe('Integration Test', () => {
 
       const subscription = await subscribeOverSse<Update>(
         `subscription {
-          open_positions(where: { instrument_id: { _eq: 90 } }) {
+          open_positions(where: { instrumentId: { _eq: 90 } }) {
             data { symbol }
             open_trades { data { id } }
           }
@@ -846,6 +846,85 @@ describe('Integration Test', () => {
       try {
         expect(await subscription.next()).toEqual([
           { data: { symbol: 'SIE' }, open_trades: [{ data: { id: 90 } }] },
+        ]);
+      } finally {
+        subscription.close();
+      }
+    }, 30000);
+
+    it("should serve a name's renamed columns under their new names: selected, filtered and ordered by in a query and a subscription, and inside a related row", async () => {
+      await testEnv.executeSql(
+        `INSERT INTO positions VALUES (91, 'SAP', 12), (92, 'ASML', 8)`,
+      );
+      await testEnv.executeSql(
+        `INSERT INTO trades VALUES (91, 91, 1, 12), (92, 92, 1, 8)`,
+      );
+
+      const response = await graphql(`
+        {
+          open_trades(
+            where: { instrumentId: { _in: [91, 92] } }
+            order_by: [{ instrumentId: desc }]
+          ) {
+            id
+            instrumentId
+            open_positions {
+              instrumentId
+              netPosition
+            }
+          }
+        }
+      `);
+      expect(await response.json()).toEqual({
+        data: {
+          open_trades: [
+            {
+              id: 92,
+              instrumentId: 92,
+              open_positions: { instrumentId: 92, netPosition: 8 },
+            },
+            {
+              id: 91,
+              instrumentId: 91,
+              open_positions: { instrumentId: 91, netPosition: 12 },
+            },
+          ],
+        },
+      });
+
+      const subscription = await subscribeOverSse<Update>(
+        `subscription {
+          open_positions(
+            where: { instrumentId: { _in: [91, 92] }, netPosition: { _gt: 10 } }
+          ) {
+            operation
+            key
+            data { instrumentId netPosition }
+            open_trades { data { id instrumentId } }
+          }
+        }`,
+        'open_positions',
+      );
+      try {
+        expect(await subscription.next()).toEqual([
+          {
+            operation: 'INSERT',
+            key: 91,
+            data: { instrumentId: 91, netPosition: 12 },
+            open_trades: [{ data: { id: 91, instrumentId: 91 } }],
+          },
+        ]);
+
+        await testEnv.executeSql(
+          `UPDATE positions SET net_position = 20 WHERE instrument_id = 91`,
+        );
+        expect(await subscription.next()).toEqual([
+          {
+            operation: 'UPDATE',
+            key: 91,
+            data: { instrumentId: 91, netPosition: 20 },
+            open_trades: [],
+          },
         ]);
       } finally {
         subscription.close();

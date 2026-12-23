@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import { PostgresType } from '../common/types.js';
 import { OperationType } from './source.types.js';
+import type { SourceConfiguration } from './source.types.js';
 import * as yaml from 'js-yaml';
 import sourcesConfig from './sources.config.js';
 import type { Mock } from 'vitest';
@@ -429,6 +430,116 @@ api:
         ...config.sources.get('all_positions')!.relationships!.keys(),
       ]).toEqual(['trades']);
     });
+
+    describe('columns', () => {
+      // Positions, served under its own name with the given columns
+      const loadColumns = (columns: unknown) =>
+        load(
+          { positions: { source: 'positions', serve: ['query'], columns } },
+          { positions },
+        );
+      const namesOf = (config: SourceConfiguration, apiName: string) =>
+        config.sources.get(apiName)!.fields.map((field) => field.name);
+
+      it('should serve each column under its new name, reading it by its own, and a column with no new name under its own', () => {
+        expect(
+          loadColumns({ instrument_id: 'instrumentId' }).sources.get(
+            'positions',
+          )!.fields,
+        ).toEqual([
+          { name: 'id', column: 'id', type: PostgresType.Int4 },
+          {
+            name: 'instrumentId',
+            column: 'instrument_id',
+            type: PostgresType.Int4,
+          },
+        ]);
+      });
+
+      it("should name the key by its new name, and keep each foreign key's join on the columns", () => {
+        const config = load(
+          {
+            trades: {
+              source: 'trades',
+              serve: ['query'],
+              columns: { instrument_id: 'instrumentId' },
+            },
+            positions: {
+              source: 'positions',
+              serve: ['query'],
+              columns: { id: 'positionId' },
+            },
+          },
+          { positions, trades },
+        );
+
+        expect(config.sources.get('positions')!.primaryKeyField).toBe(
+          'positionId',
+        );
+        expect(
+          config.sources.get('trades')!.relationships!.get('positions'),
+        ).toMatchObject({ column: 'instrument_id', relatedColumn: 'id' });
+        expect(
+          config.sources.get('positions')!.relationships!.get('trades'),
+        ).toMatchObject({ column: 'id', relatedColumn: 'instrument_id' });
+      });
+
+      it('should rename a source served under two names for each name alone', () => {
+        const config = load(
+          {
+            positions: { source: 'positions', serve: ['query'] },
+            open_positions: {
+              source: 'positions',
+              serve: ['query'],
+              columns: { instrument_id: 'instrumentId' },
+            },
+          },
+          { positions },
+        );
+
+        expect(namesOf(config, 'positions')).toEqual(['id', 'instrument_id']);
+        expect(namesOf(config, 'open_positions')).toEqual([
+          'id',
+          'instrumentId',
+        ]);
+      });
+
+      it('should rename nothing for an empty columns, as YAML gives one with no value', () => {
+        expect(namesOf(loadColumns(null), 'positions')).toEqual([
+          'id',
+          'instrument_id',
+        ]);
+      });
+
+      it("should throw on renaming a column the source doesn't have", () => {
+        expect(() => loadColumns({ instrument: 'instrumentId' })).toThrow(
+          "API name 'positions' renames unknown column 'instrument' of source 'positions'",
+        );
+      });
+
+      it('should throw on a new name that is empty, or not a string, as a number or an empty value give', () => {
+        for (const name of ['', 5, null]) {
+          expect(() => loadColumns({ instrument_id: name })).toThrow(
+            "API name 'positions' must give column 'instrument_id' a non-empty name",
+          );
+        }
+      });
+
+      it('should throw when two columns would have one name, naming both, but let two swap names', () => {
+        expect(() => loadColumns({ instrument_id: 'id' })).toThrow(
+          "API name 'positions' would have two fields named 'id': columns 'id' and 'instrument_id'",
+        );
+        expect(() => loadColumns({ id: 'key', instrument_id: 'key' })).toThrow(
+          "API name 'positions' would have two fields named 'key': columns 'id' and 'instrument_id'",
+        );
+        expect(
+          namesOf(
+            loadColumns({ id: 'instrument_id', instrument_id: 'id' }),
+            'positions',
+          ),
+        ).toEqual(['instrument_id', 'id']);
+      });
+    });
   });
 
   it('should throw on invalid primary key', () => {
@@ -499,7 +610,11 @@ api:
   ])(
     "should read a column's type by its name in Postgres's catalog, such as %s",
     (typeName, type) => {
-      expect(loadColumnOfType(typeName)).toEqual({ name: 'id', type });
+      expect(loadColumnOfType(typeName)).toEqual({
+        name: 'id',
+        column: 'id',
+        type,
+      });
     },
   );
 
