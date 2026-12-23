@@ -10,6 +10,7 @@ import type { RawRow } from './postgres.js';
 import { Statement } from './statement.js';
 import { RowUpdateType, PostgresType, StreamMode } from '../common/types.js';
 import type { RowUpdateBatch } from '../common/types.js';
+import { OperationType } from '../config/source.types.js';
 import type { SourceDefinition } from '../config/source.types.js';
 import { addForeignKey } from '../config/sources.config.js';
 
@@ -39,6 +40,7 @@ describe('readSnapshot', () => {
     {
       name: 'test',
       view: 'test',
+      serve: [OperationType.Query, OperationType.Subscription],
       primaryKeyField: 'id',
       fields: [
         { name: 'id', type: PostgresType.Int4 },
@@ -110,6 +112,7 @@ describe('readSnapshot', () => {
     const positions: SourceDefinition = {
       name: 'positions',
       view: 'positions',
+      serve: [OperationType.Query, OperationType.Subscription],
       primaryKeyField: 'id',
       fields: [{ name: 'id', type: PostgresType.Int4 }],
       relationships: new Map(),
@@ -118,6 +121,7 @@ describe('readSnapshot', () => {
       const related: SourceDefinition = {
         name,
         view: name,
+        serve: [OperationType.Query, OperationType.Subscription],
         primaryKeyField: 'id',
         fields: [
           { name: 'id', type: PostgresType.Int4 },

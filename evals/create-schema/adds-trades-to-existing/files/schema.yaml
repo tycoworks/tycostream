@@ -11,4 +11,6 @@ sources:
       theoretical_pnl: numeric
 
 api:
-  positions: positions
+  positions:
+    source: positions
+    serve: [query]

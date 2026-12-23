@@ -8,12 +8,14 @@ import type {
 } from './connection.service.js';
 import type { DatabaseAdapter } from './types.js';
 import { RowUpdateType, StreamMode, PostgresType } from '../common/types.js';
+import { OperationType } from '../config/source.types.js';
 import type { SourceDefinition } from '../config/source.types.js';
 import type { RowUpdateBatch, RowUpdateEvent } from '../common/types.js';
 
 const TRADES: SourceDefinition = {
   name: 'trades',
   view: 'trades',
+  serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'id',
   fields: [{ name: 'id', type: PostgresType.Int4 }],
 };

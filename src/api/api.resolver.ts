@@ -12,6 +12,7 @@ import type {
   GraphQLOutputType,
   GraphQLResolveInfo,
 } from 'graphql';
+import { OperationType } from '../config/source.types.js';
 import type { SourceDefinition } from '../config/source.types.js';
 import type { OrderBy, Row, Selection, WhereClause } from '../common/types.js';
 import { ApiService } from './api.service.js';
@@ -122,8 +123,9 @@ function createSubscriptionResolver(
  * map.
  */
 export type Resolvers = {
-  [RootType.Query]: Record<string, QueryResolver>;
-  [RootType.Subscription]: Record<string, SubscriptionResolver>;
+  [RootType.Query]?: Record<string, QueryResolver>;
+  [RootType.Subscription]?: Record<string, SubscriptionResolver>;
+} & {
   // A type's lists. TypeScript makes this cover the root types too, hence
   // every kind.
   [typeName: string]: Record<
@@ -136,7 +138,7 @@ export type Resolvers = {
 };
 
 /**
- * Builds the resolvers for every source, a query and a subscription each,
+ * Builds the resolvers for every source, its query and subscription,
  * delegating to ApiService, and one for each of its lists, in its type and
  * its update type
  */
@@ -152,8 +154,15 @@ export function buildResolvers(
   > = {};
 
   sources.forEach((source, sourceName) => {
-    queries[sourceName] = createQueryResolver(source, apiService);
-    subscriptions[sourceName] = createSubscriptionResolver(source, apiService);
+    if (source.serve.includes(OperationType.Query)) {
+      queries[sourceName] = createQueryResolver(source, apiService);
+    }
+    if (source.serve.includes(OperationType.Subscription)) {
+      subscriptions[sourceName] = createSubscriptionResolver(
+        source,
+        apiService,
+      );
+    }
     if ([...(source.relationships?.values() ?? [])].some(({ many }) => many)) {
       lists[sourceName] = createListResolvers<Row>(source, (row) => row);
       lists[updateTypeName(sourceName)] = createListResolvers<GraphQLUpdate>(
@@ -163,11 +172,17 @@ export function buildResolvers(
     }
   });
 
-  return {
-    [RootType.Query]: queries,
-    [RootType.Subscription]: subscriptions,
-    ...lists,
-  };
+  const resolvers: Resolvers = { ...lists };
+  // Each root type only when a name is served that way. With no queries, the
+  // query root has only its placeholder, which needs no resolver; with no
+  // subscriptions, the schema has no subscription root type.
+  if (Object.keys(queries).length > 0) {
+    resolvers[RootType.Query] = queries;
+  }
+  if (Object.keys(subscriptions).length > 0) {
+    resolvers[RootType.Subscription] = subscriptions;
+  }
+  return resolvers;
 }
 
 // A source's lists' resolvers, by field, each reading the list from where its

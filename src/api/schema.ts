@@ -4,6 +4,7 @@ import type {
   EnumType,
   SourceConfiguration,
 } from '../config/source.types.js';
+import { OperationType } from '../config/source.types.js';
 import {
   ComparisonOperator,
   LogicalOperator,
@@ -53,6 +54,10 @@ const orderByTypeName = (sourceName: string) => `${sourceName}_order_by`;
 const boolExpTypeName = (sourceName: string) => `${sourceName}_bool_exp`;
 const comparisonTypeName = (typeName: string) => `${typeName}_comparison_exp`;
 export const updateTypeName = (sourceName: string) => `${sourceName}_update`;
+
+// Hasura's placeholder: the query root's field when there are no queries, as
+// GraphQL needs one
+const NO_QUERIES_FIELD = 'no_queries_available';
 
 /**
  * The GraphQL scalars tycostream declares, for the Postgres types GraphQL's
@@ -166,7 +171,7 @@ function buildComparisonInput(
 
 /**
  * Generates GraphQL SDL schema from source configuration
- * Creates type definitions for each source including Query, Subscription, and custom types
+ * Creates type definitions for each source, the root types, and custom types
  */
 export function generateSchema(config: SourceConfiguration): string {
   const { sources, enums } = config;
@@ -180,14 +185,8 @@ export function generateSchema(config: SourceConfiguration): string {
   const expressionInputTypes = buildExpressionInputTypes(sources);
   const orderByInputTypes = buildOrderByInputTypes(sources);
   const sourceTypes = buildSourceTypes(sources);
-  const queryFields = buildRootFields(
-    sources,
-    (sourceName) => `[${sourceName}!]!`,
-  );
-  const subscriptionFields = buildRootFields(
-    sources,
-    (sourceName) => `[${updateTypeName(sourceName)}!]!`,
-  );
+  const queryRoot = buildQueryRoot(sources);
+  const subscriptionRoot = buildSubscriptionRoot(sources);
 
   const schema = `
     # ================== ENUMS & BASE TYPES ==================
@@ -228,19 +227,11 @@ ${sourceTypes}
     
     schema {
       query: ${RootType.Query}
-      subscription: ${RootType.Subscription}
     }
 
-    # Queries: each source's current rows, once
-    type ${RootType.Query} {
-${queryFields}
-    }
-    
-    # Subscriptions: each source's current rows, then every change, as one
-    # list of updates per timestamp
-    type ${RootType.Subscription} {
-${subscriptionFields}
-    }`;
+${queryRoot}
+
+${subscriptionRoot}`;
 
   return schema;
 }
@@ -374,19 +365,51 @@ ${buildListFields(sourceDefinition, updateTypeName).join('\n')}
 }
 
 /**
- * Build a root type's fields: one per source, named after it, taking a
- * selection of its rows, and returning the given type
+ * Build the query root type: a field per name served as a query, taking a
+ * selection of its rows
  */
-function buildRootFields(
-  sources: Map<string, SourceDefinition>,
-  returnType: (sourceName: string) => string,
-): string {
-  return Array.from(sources.keys())
+function buildQueryRoot(sources: Map<string, SourceDefinition>): string {
+  const fields = Array.from(sources.values())
+    .filter((source) => source.serve.includes(OperationType.Query))
     .map(
-      (sourceName) =>
-        `      ${sourceName}(${selectionArguments(sourceName)}): ${returnType(sourceName)}`,
-    )
-    .join('\n');
+      (source) =>
+        `      ${source.name}(${selectionArguments(source.name)}): [${source.name}!]!`,
+    );
+  // Nullable, so GraphQL's default resolver gives null
+  if (fields.length === 0) {
+    fields.push(`      ${NO_QUERIES_FIELD}: ${GraphQLString.name}`);
+  }
+
+  return `    # Queries: each source's current rows, once
+    type ${RootType.Query} {
+${fields.join('\n')}
+    }`;
+}
+
+/**
+ * Build the subscription root type, adding it to the schema: a field per name
+ * served as a subscription, taking a selection of its rows
+ */
+function buildSubscriptionRoot(sources: Map<string, SourceDefinition>): string {
+  const fields = Array.from(sources.values())
+    .filter((source) => source.serve.includes(OperationType.Subscription))
+    .map(
+      (source) =>
+        `      ${source.name}(${selectionArguments(source.name)}): [${updateTypeName(source.name)}!]!`,
+    );
+  if (fields.length === 0) {
+    return '';
+  }
+
+  return `    extend schema {
+      subscription: ${RootType.Subscription}
+    }
+
+    # Subscriptions: each source's current rows, then every change, as one
+    # list of updates per timestamp
+    type ${RootType.Subscription} {
+${fields.join('\n')}
+    }`;
 }
 
 /**

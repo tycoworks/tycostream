@@ -4,12 +4,14 @@ import { buildResolvers } from './api.resolver.js';
 import { OrderDirection, PostgresType } from '../common/types.js';
 import type { ApiService } from './api.service.js';
 import { RootType, generateSchema } from './schema.js';
+import { OperationType } from '../config/source.types.js';
 import type { SourceDefinition } from '../config/source.types.js';
 import { addForeignKey } from '../config/sources.config.js';
 
 const source = (name: string): SourceDefinition => ({
   name,
   view: name,
+  serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'id',
   fields: [
     { name: 'id', type: PostgresType.Int4 },
@@ -80,17 +82,17 @@ describe('buildResolvers', () => {
 
   it('should give every source a query and a subscription, under query_root and subscription_root, and each source with lists their resolvers, under its type and its update type', () => {
     expect(Object.keys(resolvers)).toEqual([
-      'query_root',
-      'subscription_root',
       'positions',
       'positions_update',
+      'query_root',
+      'subscription_root',
     ]);
-    expect(Object.keys(resolvers[RootType.Query])).toEqual([
+    expect(Object.keys(resolvers[RootType.Query]!)).toEqual([
       'trades',
       'prices',
       'positions',
     ]);
-    expect(Object.keys(resolvers[RootType.Subscription])).toEqual([
+    expect(Object.keys(resolvers[RootType.Subscription]!)).toEqual([
       'trades',
       'prices',
       'positions',
@@ -371,7 +373,58 @@ describe('buildResolvers', () => {
 
     it("should give each timestamp's updates as the field's value", () => {
       const sent = [{ operation: 'INSERT', key: 1, data: {} }] as never;
-      expect(resolvers[RootType.Subscription].prices.resolve(sent)).toBe(sent);
+      expect(resolvers[RootType.Subscription]!.prices.resolve(sent)).toBe(sent);
+    });
+  });
+
+  it('should resolve only what a name is served as', () => {
+    const served = buildResolvers(
+      new Map([
+        ['limits', { ...source('limits'), serve: [OperationType.Query] }],
+        [
+          'prices',
+          { ...source('prices'), serve: [OperationType.Subscription] },
+        ],
+      ]),
+      apiService,
+    );
+
+    expect(Object.keys(served[RootType.Query]!)).toEqual(['limits']);
+    expect(Object.keys(served[RootType.Subscription]!)).toEqual(['prices']);
+  });
+
+  describe('in the schema the server runs', () => {
+    // The generated SDL with its resolvers, for these sources
+    const schemaOf = (sources: Map<string, SourceDefinition>) =>
+      createSchema({
+        typeDefs: generateSchema({ sources, enums: new Map() }),
+        resolvers: buildResolvers(sources, apiService),
+      });
+
+    it('should build with no subscription root type when no name is served as a subscription', () => {
+      const schema = schemaOf(
+        new Map([
+          ['limits', { ...source('limits'), serve: [OperationType.Query] }],
+        ]),
+      );
+
+      expect(schema.getQueryType()!.getFields().limits).toBeDefined();
+      expect(schema.getSubscriptionType()).toBeUndefined();
+    });
+
+    it("should resolve Hasura's placeholder to null when no name is served as a query", async () => {
+      const schema = schemaOf(
+        new Map([
+          [
+            'prices',
+            { ...source('prices'), serve: [OperationType.Subscription] },
+          ],
+        ]),
+      );
+
+      expect(
+        await graphql({ schema, source: '{ no_queries_available }' }),
+      ).toEqual({ data: { no_queries_available: null } });
     });
   });
 });

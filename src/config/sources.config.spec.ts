@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import { PostgresType } from '../common/types.js';
+import { OperationType } from './source.types.js';
 import * as yaml from 'js-yaml';
 import sourcesConfig from './sources.config.js';
 import type { Mock } from 'vitest';
@@ -25,8 +26,12 @@ sources:
       symbol: text
       net_position: int8
 api:
-  trades: trades
-  live_pnl: live_pnl
+  trades:
+    source: trades
+    serve: [query, subscription]
+  live_pnl:
+    source: live_pnl
+    serve: [query, subscription]
 `;
 
   afterEach(() => {
@@ -36,7 +41,13 @@ api:
   it('should load source definitions from YAML', () => {
     (fs.readFileSync as Mock).mockReturnValue(mockYamlContent);
     (yaml.load as Mock).mockReturnValue({
-      api: { trades: 'trades', live_pnl: 'live_pnl' },
+      api: {
+        trades: { source: 'trades', serve: ['query', 'subscription'] },
+        live_pnl: {
+          source: 'live_pnl',
+          serve: ['query', 'subscription'],
+        },
+      },
       sources: {
         trades: {
           primary_key: 'id',
@@ -82,7 +93,16 @@ api:
     const load = (trades: object) => {
       (fs.readFileSync as Mock).mockReturnValue('');
       (yaml.load as Mock).mockReturnValue({
-        api: { trades: 'trades', positions: 'positions' },
+        api: {
+          trades: {
+            source: 'trades',
+            serve: ['query', 'subscription'],
+          },
+          positions: {
+            source: 'positions',
+            serve: ['query', 'subscription'],
+          },
+        },
         sources: { trades, positions },
       });
       return sourcesConfig();
@@ -140,7 +160,12 @@ api:
     it('should throw on a foreign key from a source to itself, whose two relationships would share its name', () => {
       (fs.readFileSync as Mock).mockReturnValue('');
       (yaml.load as Mock).mockReturnValue({
-        api: { orders: 'orders' },
+        api: {
+          orders: {
+            source: 'orders',
+            serve: ['query', 'subscription'],
+          },
+        },
         sources: {
           orders: {
             primary_key: 'id',
@@ -212,15 +237,84 @@ api:
       }
     });
 
-    it('should throw on a name that reads an unknown source', () => {
-      expect(() => load({ open_positions: 'position' }, { positions })).toThrow(
-        "API name 'open_positions' reads unknown source 'position'",
+    it('should throw on a name without a source, naming it', () => {
+      expect(() =>
+        load({ positions: { serve: ['query'] } }, { positions }),
+      ).toThrow("API name 'positions' missing required 'source' field");
+    });
+
+    it('should throw on a serve that is missing, empty, or a bare string, naming its name', () => {
+      for (const entry of [
+        { source: 'positions' },
+        { source: 'positions', serve: [] },
+        { source: 'positions', serve: 'query' },
+      ]) {
+        expect(() => load({ positions: entry }, { positions })).toThrow(
+          "API name 'positions' must have a 'serve' list with at least one value",
+        );
+      }
+    });
+
+    it('should throw on a serve value that is neither query nor subscription, listing the supported ones', () => {
+      expect(() =>
+        load(
+          { positions: { source: 'positions', serve: ['query', 'mutation'] } },
+          { positions },
+        ),
+      ).toThrow(
+        "API name 'positions' has unsupported serve value 'mutation'. Supported values are: query, subscription",
       );
+    });
+
+    it('should throw on the short form, saying a name needs a source and a serve', () => {
+      expect(() => load({ positions: 'positions' }, { positions })).toThrow(
+        "API name 'positions' must have 'source' and 'serve' fields",
+      );
+    });
+
+    it('should load what each name serves', () => {
+      const config = load(
+        {
+          positions: {
+            source: 'positions',
+            serve: ['query', 'subscription'],
+          },
+          open_trades: { source: 'trades', serve: ['query'] },
+        },
+        { positions, trades },
+      );
+
+      expect(config.sources.get('positions')!.serve).toEqual([
+        OperationType.Query,
+        OperationType.Subscription,
+      ]);
+      expect(config.sources.get('open_trades')!.serve).toEqual([
+        OperationType.Query,
+      ]);
+    });
+
+    it('should throw on a name that reads an unknown source', () => {
+      expect(() =>
+        load(
+          {
+            open_positions: {
+              source: 'position',
+              serve: ['query', 'subscription'],
+            },
+          },
+          { positions },
+        ),
+      ).toThrow("API name 'open_positions' reads unknown source 'position'");
     });
 
     it('should serve each name under its own, reading its source, and leave a source the api does not list unserved', () => {
       const config = load(
-        { open_positions: 'positions' },
+        {
+          open_positions: {
+            source: 'positions',
+            serve: ['query', 'subscription'],
+          },
+        },
         { positions, trades },
       );
 
@@ -228,6 +322,7 @@ api:
       expect(config.sources.get('open_positions')).toMatchObject({
         name: 'open_positions',
         view: 'positions',
+        serve: [OperationType.Query, OperationType.Subscription],
         primaryKeyField: 'id',
       });
     });
@@ -235,7 +330,12 @@ api:
     it('should still check a source the api does not list', () => {
       expect(() =>
         load(
-          { positions: 'positions' },
+          {
+            positions: {
+              source: 'positions',
+              serve: ['query', 'subscription'],
+            },
+          },
           {
             positions,
             trades: { ...trades, foreign_keys: { missing: 'positions' } },
@@ -248,7 +348,16 @@ api:
 
     it('should serve one source under two names', () => {
       const config = load(
-        { positions: 'positions', open_positions: 'positions' },
+        {
+          positions: {
+            source: 'positions',
+            serve: ['query', 'subscription'],
+          },
+          open_positions: {
+            source: 'positions',
+            serve: ['query', 'subscription'],
+          },
+        },
         { positions },
       );
 
@@ -258,7 +367,16 @@ api:
 
     it('should relate only names the api lists, by those names', () => {
       const config = load(
-        { open_trades: 'trades', positions: 'positions' },
+        {
+          open_trades: {
+            source: 'trades',
+            serve: ['query', 'subscription'],
+          },
+          positions: {
+            source: 'positions',
+            serve: ['query', 'subscription'],
+          },
+        },
         { positions, trades },
       );
 
@@ -269,16 +387,33 @@ api:
         ...config.sources.get('positions')!.relationships!.keys(),
       ]).toEqual(['open_trades']);
 
-      const unrelated = load({ positions: 'positions' }, { positions, trades });
+      const unrelated = load(
+        {
+          positions: {
+            source: 'positions',
+            serve: ['query', 'subscription'],
+          },
+        },
+        { positions, trades },
+      );
       expect(unrelated.sources.get('positions')!.relationships!.size).toBe(0);
     });
 
     it('should relate a source listed twice under each of its names', () => {
       const config = load(
         {
-          trades: 'trades',
-          open_positions: 'positions',
-          all_positions: 'positions',
+          trades: {
+            source: 'trades',
+            serve: ['query', 'subscription'],
+          },
+          open_positions: {
+            source: 'positions',
+            serve: ['query', 'subscription'],
+          },
+          all_positions: {
+            source: 'positions',
+            serve: ['query', 'subscription'],
+          },
         },
         { positions, trades },
       );
@@ -299,7 +434,12 @@ api:
   it('should throw on invalid primary key', () => {
     (fs.readFileSync as Mock).mockReturnValue(mockYamlContent);
     (yaml.load as Mock).mockReturnValue({
-      api: { invalid: 'invalid' },
+      api: {
+        invalid: {
+          source: 'invalid',
+          serve: ['query', 'subscription'],
+        },
+      },
       sources: {
         invalid: {
           primary_key: 'missing_field',
@@ -318,7 +458,9 @@ api:
   it('should throw error for invalid type names', () => {
     (fs.readFileSync as Mock).mockReturnValue('sources with invalid type');
     (yaml.load as Mock).mockReturnValue({
-      api: { test: 'test' },
+      api: {
+        test: { source: 'test', serve: ['query', 'subscription'] },
+      },
       sources: {
         test: {
           primary_key: 'id',
@@ -339,7 +481,9 @@ api:
   const loadColumnOfType = (typeName: string) => {
     (fs.readFileSync as Mock).mockReturnValue('one column');
     (yaml.load as Mock).mockReturnValue({
-      api: { test: 'test' },
+      api: {
+        test: { source: 'test', serve: ['query', 'subscription'] },
+      },
       sources: { test: { primary_key: 'id', columns: { id: typeName } } },
     });
     return sourcesConfig().sources.get('test')!.fields[0];
@@ -380,7 +524,9 @@ api:
         trade_side: ['buy', 'sell'],
         order_status: ['pending', 'filled', 'cancelled'],
       },
-      api: { trades: 'trades' },
+      api: {
+        trades: { source: 'trades', serve: ['query', 'subscription'] },
+      },
       sources: {
         trades: {
           primary_key: 'id',
@@ -433,7 +579,9 @@ api:
       enums: {
         empty_enum: [], // Invalid: empty array
       },
-      api: { test: 'test' },
+      api: {
+        test: { source: 'test', serve: ['query', 'subscription'] },
+      },
       sources: {
         test: {
           primary_key: 'id',

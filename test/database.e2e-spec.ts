@@ -7,6 +7,7 @@ import { DatabaseService } from '../src/database/database.service.js';
 import { MaterializeAdapter } from '../src/database/materialize.js';
 import type { RowUpdateBatches } from '../src/database/types.js';
 import type { DatabaseConfig } from '../src/config/database.config.js';
+import { OperationType } from '../src/config/source.types.js';
 import type { SourceDefinition } from '../src/config/source.types.js';
 import type {
   Row,
@@ -25,6 +26,7 @@ import {
 const tradesTable = (name: string): SourceDefinition => ({
   name,
   view: name,
+  serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'id',
   fields: [
     { name: 'id', type: PostgresType.Int4 },
@@ -259,6 +261,7 @@ describe('DatabaseService on Materialize', () => {
       const trades: SourceDefinition = {
         name: 'trades',
         view: 'trades',
+        serve: [OperationType.Query, OperationType.Subscription],
         primaryKeyField: 'id',
         fields: [
           { name: 'id', type: PostgresType.Int4 },
@@ -269,6 +272,7 @@ describe('DatabaseService on Materialize', () => {
       const positions: SourceDefinition = {
         name: 'positions',
         view: 'positions',
+        serve: [OperationType.Query, OperationType.Subscription],
         primaryKeyField: 'instrument_id',
         fields: [
           { name: 'instrument_id', type: PostgresType.Int4 },
@@ -566,6 +570,7 @@ describe('DatabaseService on Materialize', () => {
     const slowSource: SourceDefinition = {
       name: 'slow_count',
       view: 'slow_count',
+      serve: [OperationType.Query, OperationType.Subscription],
       primaryKeyField: 'id',
       fields: [{ name: 'id', type: PostgresType.Int4 }],
     };

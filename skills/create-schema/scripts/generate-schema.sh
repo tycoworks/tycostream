@@ -286,10 +286,12 @@ for source in "${SOURCE_ARRAY[@]}"; do
     index=$((index + 1))
 done
 
-# Serve each source under its own name
+# Serve each source under its own name, as a query and a subscription
 echo "api:"
 for source in "${SOURCE_ARRAY[@]}"; do
-    echo "  $source: $source"
+    echo "  $source:"
+    echo "    source: $source"
+    echo "    serve: [query, subscription]"
 done
 
 echo "✅ Generated schema for ${#SOURCE_ARRAY[@]} source(s)" >&2

@@ -6,6 +6,7 @@ import type {
   GraphQLObjectType,
 } from 'graphql';
 import { generateSchema } from './schema.js';
+import { OperationType } from '../config/source.types.js';
 import type {
   SourceDefinition,
   SourceField,
@@ -22,14 +23,14 @@ describe('generateSchema', () => {
     enums: new Map(),
   });
 
-  it('should generate root types even with no sources', () => {
-    const schema = generateSchema(createConfig());
+  it("should give the query root type only Hasura's placeholder with no sources, and generate no subscription root type or mutations", () => {
+    const schema = buildSchema(generateSchema(createConfig()));
 
-    // Query and subscription root types, named query_root and subscription_root; there
-    // are no mutations
-    expect(schema).toContain('type query_root {');
-    expect(schema).toContain('type subscription_root {');
-    expect(schema).not.toContain('mutation');
+    const fields = schema.getQueryType()!.getFields();
+    expect(Object.keys(fields)).toEqual(['no_queries_available']);
+    expect(fields.no_queries_available.type.toString()).toBe('String');
+    expect(schema.getSubscriptionType()).toBeUndefined();
+    expect(schema.getMutationType()).toBeUndefined();
   });
 
   it('should give each source a query of its rows and a subscription of its updates, both filtered by its bool_exp, under query_root and subscription_root', () => {
@@ -39,6 +40,7 @@ describe('generateSchema', () => {
         {
           name: 'trades',
           view: 'trades',
+          serve: [OperationType.Query, OperationType.Subscription],
           primaryKeyField: 'id',
           fields: [{ name: 'id', type: PostgresType.Int4 }],
         },
@@ -69,6 +71,61 @@ describe('generateSchema', () => {
     expect(schema.getQueryType()!.getFields().ping).toBeUndefined();
   });
 
+  it('should give a name served as a query only no subscription field, and one served as a subscription only no query field', () => {
+    const source = (
+      name: string,
+      serve: OperationType[],
+    ): [string, SourceDefinition] => [
+      name,
+      {
+        name,
+        view: name,
+        serve,
+        primaryKeyField: 'id',
+        fields: [{ name: 'id', type: PostgresType.Int4 }],
+      },
+    ];
+    const schema = buildSchema(
+      generateSchema(
+        createConfig(
+          new Map([
+            source('positions', [
+              OperationType.Query,
+              OperationType.Subscription,
+            ]),
+            source('limits', [OperationType.Query]),
+            source('prices', [OperationType.Subscription]),
+          ]),
+        ),
+      ),
+    );
+
+    expect(Object.keys(schema.getQueryType()!.getFields())).toEqual([
+      'positions',
+      'limits',
+    ]);
+    expect(Object.keys(schema.getSubscriptionType()!.getFields())).toEqual([
+      'positions',
+      'prices',
+    ]);
+  });
+
+  it('should leave out the subscription root type when no name is served as a subscription', () => {
+    const limits: SourceDefinition = {
+      name: 'limits',
+      view: 'limits',
+      serve: [OperationType.Query],
+      primaryKeyField: 'id',
+      fields: [{ name: 'id', type: PostgresType.Int4 }],
+    };
+    const schema = buildSchema(
+      generateSchema(createConfig(new Map([['limits', limits]]))),
+    );
+
+    expect(schema.getQueryType()!.getFields().limits).toBeDefined();
+    expect(schema.getSubscriptionType()).toBeUndefined();
+  });
+
   it("should give each update type a key of its source's key type, non-null, and no fields", () => {
     const source = (
       name: string,
@@ -78,6 +135,7 @@ describe('generateSchema', () => {
       {
         name,
         view: name,
+        serve: [OperationType.Query, OperationType.Subscription],
         primaryKeyField: 'id',
         fields: [{ name: 'id', type }],
       },
@@ -116,6 +174,7 @@ describe('generateSchema', () => {
           {
             name: 'sides',
             view: 'sides',
+            serve: [OperationType.Query, OperationType.Subscription],
             primaryKeyField: 'side',
             fields: [{ name: 'side', type: PostgresType.Text, enumType: side }],
           },
@@ -139,6 +198,7 @@ describe('generateSchema', () => {
               {
                 name: 'trades',
                 view: 'trades',
+                serve: [OperationType.Query, OperationType.Subscription],
                 primaryKeyField: 'id',
                 fields: [{ name: 'id', type: PostgresType.Int4 }],
               },
@@ -165,6 +225,7 @@ describe('generateSchema', () => {
         {
           name: 'trades',
           view: 'trades',
+          serve: [OperationType.Query, OperationType.Subscription],
           primaryKeyField: 'id',
           fields: [
             { name: 'id', type: PostgresType.Int4 },
@@ -215,6 +276,7 @@ describe('generateSchema', () => {
         {
           name: 'trades',
           view: 'trades',
+          serve: [OperationType.Query, OperationType.Subscription],
           primaryKeyField: 'id',
           fields: [
             { name: 'id', type: PostgresType.Int4 },
@@ -243,6 +305,7 @@ describe('generateSchema', () => {
     const trades: SourceDefinition = {
       name: 'trades',
       view: 'trades',
+      serve: [OperationType.Query, OperationType.Subscription],
       primaryKeyField: 'id',
       fields: [
         { name: 'id', type: PostgresType.Int4 },
@@ -305,6 +368,7 @@ describe('generateSchema', () => {
         {
           name: 'trades',
           view: 'trades',
+          serve: [OperationType.Query, OperationType.Subscription],
           primaryKeyField: 'id',
           fields: [
             { name: 'id', type: PostgresType.Int4 },
@@ -336,6 +400,7 @@ describe('generateSchema', () => {
         {
           name: 'trades',
           view: 'trades',
+          serve: [OperationType.Query, OperationType.Subscription],
           primaryKeyField: 'id',
           fields: [
             { name: 'id', type: PostgresType.Int4 },
@@ -373,6 +438,7 @@ describe('generateSchema', () => {
       const openPositions: SourceDefinition = {
         name: 'open_positions',
         view: 'positions',
+        serve: [OperationType.Query, OperationType.Subscription],
         primaryKeyField: 'instrument_id',
         fields: [
           { name: 'instrument_id', type: PostgresType.Int4 },
@@ -383,6 +449,7 @@ describe('generateSchema', () => {
       const trades: SourceDefinition = {
         name: 'trades',
         view: 'trades',
+        serve: [OperationType.Query, OperationType.Subscription],
         primaryKeyField: 'id',
         fields: [
           { name: 'id', type: PostgresType.Int4 },
@@ -434,6 +501,7 @@ describe('generateSchema', () => {
       const positions: SourceDefinition = {
         name: 'positions',
         view: 'positions',
+        serve: [OperationType.Query, OperationType.Subscription],
         primaryKeyField: 'instrument_id',
         fields: [
           { name: 'instrument_id', type: PostgresType.Int4 },
@@ -444,6 +512,7 @@ describe('generateSchema', () => {
       const trades: SourceDefinition = {
         name: 'trades',
         view: 'trades',
+        serve: [OperationType.Query, OperationType.Subscription],
         primaryKeyField: 'id',
         fields: [
           { name: 'id', type: PostgresType.Int4 },
@@ -508,6 +577,7 @@ describe('generateSchema', () => {
       const data: SourceDefinition = {
         name: 'data',
         view: 'data',
+        serve: [OperationType.Query, OperationType.Subscription],
         primaryKeyField: 'id',
         fields: [
           { name: 'id', type: PostgresType.Int4 },
@@ -558,6 +628,7 @@ describe('generateSchema', () => {
         {
           name: 'every_type',
           view: 'every_type',
+          serve: [OperationType.Query, OperationType.Subscription],
           primaryKeyField: 'c0',
           fields: scalars.map(([type], i) => ({ name: `c${i}`, ...type })),
         },
@@ -580,6 +651,7 @@ describe('generateSchema', () => {
         {
           name: 'texts',
           view: 'texts',
+          serve: [OperationType.Query, OperationType.Subscription],
           primaryKeyField: 'id',
           fields: [
             { name: 'id', type: PostgresType.Int4 },
@@ -607,6 +679,7 @@ describe('generateSchema', () => {
         {
           name: 'live_pnl',
           view: 'live_pnl',
+          serve: [OperationType.Query, OperationType.Subscription],
           primaryKeyField: 'account_id',
           fields: [
             { name: 'account_id', type: PostgresType.Int4 },
@@ -634,6 +707,7 @@ describe('generateSchema', () => {
         {
           name: 'events',
           view: 'events',
+          serve: [OperationType.Query, OperationType.Subscription],
           primaryKeyField: 'id',
           fields: [
             { name: 'id', type: PostgresType.Int4 },
@@ -656,6 +730,7 @@ describe('generateSchema', () => {
         {
           name: 'custom',
           view: 'custom',
+          serve: [OperationType.Query, OperationType.Subscription],
           primaryKeyField: 'id',
           fields: [
             { name: 'id', type: PostgresType.Int4 },
@@ -685,6 +760,7 @@ describe('generateSchema', () => {
         {
           name: 'trades',
           view: 'trades',
+          serve: [OperationType.Query, OperationType.Subscription],
           primaryKeyField: 'id',
           fields: [
             { name: 'id', type: PostgresType.Int4 },
@@ -751,6 +827,7 @@ describe('generateSchema', () => {
         {
           name: 'tasks',
           view: 'tasks',
+          serve: [OperationType.Query, OperationType.Subscription],
           primaryKeyField: 'id',
           fields: [
             { name: 'id', type: PostgresType.Int4 },
@@ -796,6 +873,7 @@ describe('generateSchema', () => {
         {
           name: 'source1',
           view: 'source1',
+          serve: [OperationType.Query, OperationType.Subscription],
           primaryKeyField: 'id',
           fields: [
             { name: 'id', type: PostgresType.Int4 },
@@ -808,6 +886,7 @@ describe('generateSchema', () => {
         {
           name: 'source2',
           view: 'source2',
+          serve: [OperationType.Query, OperationType.Subscription],
           primaryKeyField: 'id',
           fields: [
             { name: 'id', type: PostgresType.Int4 },
