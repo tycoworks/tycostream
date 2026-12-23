@@ -21,4 +21,6 @@ sources:
       department: department  # Enum field
 
 api:
-  stress_test: stress_test
+  stress_test:
+    source: stress_test
+    serve: [query, subscription]

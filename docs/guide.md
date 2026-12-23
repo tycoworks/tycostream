@@ -22,7 +22,7 @@ npx skills add tycoworks/tycostream
 The file has three parts:
 
 - **`sources`** lists each table or view, with its `primary_key` and its `columns`, each of a supported Postgres [type](api.md#types). Names must match the database exactly, and each primary key must be unique. An unsupported type stops tycostream at startup, with a list of the supported ones.
-- **`api`** lists each name the API serves, with the source it reads. Each name gets its own query, subscription, and types.
+- **`api`** lists each name the API serves, with the `source` it reads and a `serve` list of `query`, `subscription`, or both. Each name gets its own types.
 - **`enums`** is an optional list of each GraphQL enum's values. To serve a text column as an enum, set the column's type to the enum's name.
 
 To describe relationships between two sources, add `foreign_keys` to the one that references the other. For example, each trade's `instrument_id` holds its position's key:
@@ -37,6 +37,20 @@ sources:
 ```
 
 A foreign key relates both ways, so each trade has a position, and each position has trades.
+
+To serve `positions` as a query and a subscription, and `limits` as a query only:
+
+```yaml
+api:
+  positions:
+    source: positions
+    serve: [query, subscription]
+  limits:
+    source: limits
+    serve: [query]
+```
+
+`serve` sets only the top-level fields, so a client can still read a name as a nested field of another.
 
 For a complete example, see [positions-app](https://github.com/tycoworks/positions-app).
 

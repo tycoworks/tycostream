@@ -4,6 +4,7 @@ import { DatabaseConnectionService } from './connection.service.js';
 import { DatabaseStream } from './stream.js';
 import { DatabaseAdapter } from './types.js';
 import { StreamMode, PostgresType } from '../common/types.js';
+import { OperationType } from '../config/source.types.js';
 import type { SourceDefinition } from '../config/source.types.js';
 import type { Mock } from 'vitest';
 
@@ -40,6 +41,7 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const trades: SourceDefinition = {
   name: 'trades',
   view: 'trades',
+  serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'id',
   fields: [
     { name: 'id', type: PostgresType.Int4 },

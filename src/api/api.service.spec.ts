@@ -11,6 +11,7 @@ import {
 } from '../common/types.js';
 import type { Row, RowUpdateBatch, RowUpdateEvent } from '../common/types.js';
 import type { RowUpdateBatches } from '../database/types.js';
+import { OperationType } from '../config/source.types.js';
 import type { SourceDefinition } from '../config/source.types.js';
 import type { Mocked } from 'vitest';
 
@@ -21,6 +22,7 @@ describe('ApiService', () => {
   const testSourceDefinition: SourceDefinition = {
     name: 'test_source',
     view: 'test_source',
+    serve: [OperationType.Query, OperationType.Subscription],
     primaryKeyField: 'id',
     fields: [
       { name: 'id', type: PostgresType.Text },

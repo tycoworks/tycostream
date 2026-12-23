@@ -94,13 +94,31 @@ sources:
 
 # Each name the API serves, and the source it reads
 api:
-  users: users
-  all_types: all_types
-  positions: positions
-  accounts: accounts
-  trades: trades
-  fills: fills
+  users:
+    source: users
+    serve: [query, subscription]
+  all_types:
+    source: all_types
+    serve: [query, subscription]
+  positions:
+    source: positions
+    serve: [query, subscription]
+  accounts:
+    source: accounts
+    serve: [query, subscription]
+  trades:
+    source: trades
+    serve: [query, subscription]
+  fills:
+    source: fills
+    serve: [query, subscription]
   # The positions and trades tables, served under other names too
-  open_positions: positions
-  open_trades: trades
-  slow_count: slow_count
+  open_positions:
+    source: positions
+    serve: [query, subscription]
+  open_trades:
+    source: trades
+    serve: [query, subscription]
+  slow_count:
+    source: slow_count
+    serve: [query, subscription]

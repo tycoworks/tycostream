@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { ViewService } from './view.service.js';
 import { DatabaseService } from '../database/database.service.js';
+import { OperationType } from '../config/source.types.js';
 import type { SourceDefinition } from '../config/source.types.js';
 import { StreamMode, PostgresType } from '../common/types.js';
 import type { Mocked } from 'vitest';
@@ -8,6 +9,7 @@ import type { Mocked } from 'vitest';
 const trades: SourceDefinition = {
   name: 'trades',
   view: 'trades',
+  serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'id',
   fields: [{ name: 'id', type: PostgresType.Int4 }],
 };

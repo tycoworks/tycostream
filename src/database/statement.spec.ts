@@ -6,6 +6,7 @@ import {
   PostgresType,
   StreamMode,
 } from '../common/types.js';
+import { OperationType } from '../config/source.types.js';
 import type { SourceDefinition } from '../config/source.types.js';
 import { addForeignKey } from '../config/sources.config.js';
 
@@ -14,6 +15,7 @@ const rank = { name: 'rank', values: ['bronze', 'silver', 'gold', 'platinum'] };
 const users: SourceDefinition = {
   name: 'users',
   view: 'users',
+  serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'id',
   fields: [
     { name: 'id', type: PostgresType.Int4 },
@@ -28,6 +30,7 @@ const users: SourceDefinition = {
 const instruments: SourceDefinition = {
   name: 'instruments',
   view: 'instruments',
+  serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'id',
   fields: [
     { name: 'id', type: PostgresType.Int4 },
@@ -38,6 +41,7 @@ const instruments: SourceDefinition = {
 const positions: SourceDefinition = {
   name: 'positions',
   view: 'positions',
+  serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'instrument_id',
   fields: [
     { name: 'instrument_id', type: PostgresType.Int4 },
@@ -50,6 +54,7 @@ const positions: SourceDefinition = {
 const trades: SourceDefinition = {
   name: 'trades',
   view: 'trades',
+  serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'id',
   fields: [
     { name: 'id', type: PostgresType.Int4 },
@@ -64,6 +69,7 @@ const trades: SourceDefinition = {
 const accounts: SourceDefinition = {
   name: 'accounts',
   view: 'accounts',
+  serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'id',
   fields: [
     { name: 'id', type: PostgresType.Int4 },
@@ -74,6 +80,7 @@ const accounts: SourceDefinition = {
 const currencies: SourceDefinition = {
   name: 'currencies',
   view: 'currencies',
+  serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'code',
   fields: [
     { name: 'code', type: PostgresType.Text },
@@ -249,6 +256,7 @@ describe('Statement', () => {
       const source: SourceDefinition = {
         name: 'odd"view',
         view: 'odd"view',
+        serve: [OperationType.Query, OperationType.Subscription],
         primaryKeyField: 'we"ird',
         fields: [{ name: 'we"ird', type: PostgresType.Text }],
       };

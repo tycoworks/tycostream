@@ -34,12 +34,22 @@ export interface Relationship {
 }
 
 /**
+ * What the API serves a name as: a query of its rows, or a subscription to
+ * them
+ */
+export enum OperationType {
+  Query = 'query',
+  Subscription = 'subscription',
+}
+
+/**
  * Complete definition of a data source for streaming
  * Maps to a database view that we subscribe to and expose via GraphQL
  */
 export interface SourceDefinition {
   name: string; // Source name (e.g., 'trades', 'positions'), its name in the API
   view: string; // The source it reads, by its key in schema.yaml
+  serve: OperationType[]; // What the API serves it as, a query, a subscription, or both
   primaryKeyField: string; // Which field is the primary key
   fields: SourceField[]; // All fields in this source
   relationships?: Map<string, Relationship>; // By field name
@@ -66,12 +76,21 @@ export interface YamlSourceConfig {
 }
 
 /**
+ * Structure of a single name in the api section of the YAML file: the source
+ * it reads, and what the API serves it as
+ */
+export interface YamlApiConfig {
+  source: string;
+  serve: string[];
+}
+
+/**
  * Top-level structure of the sources YAML file (schema.yaml)
- * Each key of api becomes a GraphQL subscription field, reading the source
- * its value names
+ * Each key of api becomes a GraphQL query field, a subscription field, or
+ * both, reading the source it names
  */
 export interface YamlSourcesFile {
   enums?: Record<string, string[]>; // Optional enum definitions
   sources: Record<string, YamlSourceConfig>;
-  api: Record<string, string>; // Each name the API serves, and the source it reads
+  api: Record<string, YamlApiConfig>; // Each name the API serves
 }

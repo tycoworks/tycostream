@@ -11,6 +11,7 @@ import type {
   EnumType,
   SourceConfiguration,
 } from './source.types.js';
+import { OperationType } from './source.types.js';
 import {
   PostgresType,
   postgresTypeName,
@@ -18,6 +19,12 @@ import {
 } from '../common/types.js';
 
 const logger = new Logger('SourcesConfig');
+
+// A source as schema.yaml lists it: its primary key and its fields
+interface ParsedSource {
+  primaryKeyField: string;
+  fields: SourceField[];
+}
 
 /**
  * Loads and validates source definitions from YAML schema file
@@ -61,7 +68,7 @@ export default registerAs('sources', (): SourceConfiguration => {
     }
 
     // Parse each source, as the database has it
-    const parsed = new Map<string, SourceDefinition>();
+    const parsed = new Map<string, ParsedSource>();
     for (const [sourceName, sourceConfig] of Object.entries(yamlData.sources)) {
       if (!sourceConfig.primary_key) {
         throw new Error(
@@ -133,16 +140,29 @@ export default registerAs('sources', (): SourceConfiguration => {
       );
 
       parsed.set(sourceName, {
-        name: sourceName,
-        view: sourceName,
         primaryKeyField: sourceConfig.primary_key,
         fields,
-        relationships: new Map(),
       });
     }
 
     // Each name the API serves, reading its source
-    for (const [apiName, sourceName] of Object.entries(yamlData.api)) {
+    for (const [apiName, apiConfig] of Object.entries(yamlData.api)) {
+      if (typeof apiConfig !== 'object' || apiConfig === null) {
+        throw new Error(
+          `API name '${apiName}' must have 'source' and 'serve' fields`,
+        );
+      }
+      const { source: sourceName, serve } = apiConfig;
+      if (!sourceName) {
+        throw new Error(
+          `API name '${apiName}' missing required 'source' field`,
+        );
+      }
+      if (!Array.isArray(serve) || serve.length === 0) {
+        throw new Error(
+          `API name '${apiName}' must have a 'serve' list with at least one value`,
+        );
+      }
       const source = parsed.get(sourceName);
       if (!source) {
         throw new Error(
@@ -150,9 +170,11 @@ export default registerAs('sources', (): SourceConfiguration => {
         );
       }
       sources.set(apiName, {
-        ...source,
         name: apiName,
         view: sourceName,
+        serve: serve.map((value) => readOperationType(apiName, value)),
+        primaryKeyField: source.primaryKeyField,
+        fields: source.fields,
         relationships: new Map(),
       });
     }
@@ -197,6 +219,21 @@ function readColumnType(typeName: string): PostgresType {
     );
   }
   return type;
+}
+
+/**
+ * An operation type, from its name in a serve list in schema.yaml, query or
+ * subscription
+ */
+function readOperationType(apiName: string, value: string): OperationType {
+  const supported = Object.values(OperationType);
+  const operationType = supported.find((type: string) => type === value);
+  if (operationType === undefined) {
+    throw new Error(
+      `API name '${apiName}' has unsupported serve value '${value}'. Supported values are: ${supported.join(', ')}`,
+    );
+  }
+  return operationType;
 }
 
 /**

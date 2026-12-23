@@ -12,11 +12,13 @@ import type { UnpackedRow } from './statement.js';
 import { RowUpdateType, StreamMode, PostgresType } from '../common/types.js';
 import type { Selection } from '../common/types.js';
 import type { Row, RowUpdateBatch } from '../common/types.js';
+import { OperationType } from '../config/source.types.js';
 import type { SourceDefinition } from '../config/source.types.js';
 
 const source = (fields: SourceDefinition['fields']): SourceDefinition => ({
   name: 'test',
   view: 'test',
+  serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: fields[0].name,
   fields,
 });

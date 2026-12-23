@@ -109,6 +109,8 @@ DATABASE_PORT=6878 DATABASE_NAME=positions_app \
 
 The generator reads each column's exact type from the database, so don't edit the types it writes. If a column has a type tycostream doesn't serve and the user chose to keep the view as it is, remove that column from the file.
 
+The generator writes each `api` name as `[query, subscription]` under its source's name, so after a rerun, restore any entry from the old file that differs.
+
 ### 8. Check it
 
 Read `schema.yaml` back, and check that it holds each source, key, enum and foreign key the user agreed. Then tell the user, briefly:

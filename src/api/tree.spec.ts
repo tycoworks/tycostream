@@ -1,6 +1,7 @@
 import { toRows, toUpdates } from './tree.js';
 import { PostgresType, RowUpdateType } from '../common/types.js';
 import type { Row, RowUpdateEvent } from '../common/types.js';
+import { OperationType } from '../config/source.types.js';
 import type { SourceDefinition } from '../config/source.types.js';
 import { addForeignKey } from '../config/sources.config.js';
 
@@ -9,6 +10,7 @@ import { addForeignKey } from '../config/sources.config.js';
 const instruments: SourceDefinition = {
   name: 'instruments',
   view: 'instruments',
+  serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'id',
   fields: [{ name: 'id', type: PostgresType.Int4 }],
   relationships: new Map(),
@@ -16,6 +18,7 @@ const instruments: SourceDefinition = {
 const positions: SourceDefinition = {
   name: 'positions',
   view: 'positions',
+  serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'instrument_id',
   fields: [{ name: 'instrument_id', type: PostgresType.Int4 }],
   relationships: new Map(),
@@ -23,6 +26,7 @@ const positions: SourceDefinition = {
 const trades: SourceDefinition = {
   name: 'trades',
   view: 'trades',
+  serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'id',
   fields: [{ name: 'id', type: PostgresType.Int4 }],
   relationships: new Map(),
@@ -30,6 +34,7 @@ const trades: SourceDefinition = {
 const orders: SourceDefinition = {
   name: 'orders',
   view: 'orders',
+  serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'id',
   fields: [{ name: 'id', type: PostgresType.Int4 }],
   relationships: new Map(),
