@@ -12,7 +12,7 @@ const instruments: SourceDefinition = {
   view: 'instruments',
   serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'id',
-  fields: [{ name: 'id', type: PostgresType.Int4 }],
+  fields: [{ name: 'id', column: 'id', type: PostgresType.Int4 }],
   relationships: new Map(),
 };
 const positions: SourceDefinition = {
@@ -20,7 +20,9 @@ const positions: SourceDefinition = {
   view: 'positions',
   serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'instrument_id',
-  fields: [{ name: 'instrument_id', type: PostgresType.Int4 }],
+  fields: [
+    { name: 'instrument_id', column: 'instrument_id', type: PostgresType.Int4 },
+  ],
   relationships: new Map(),
 };
 const trades: SourceDefinition = {
@@ -28,7 +30,7 @@ const trades: SourceDefinition = {
   view: 'trades',
   serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'id',
-  fields: [{ name: 'id', type: PostgresType.Int4 }],
+  fields: [{ name: 'id', column: 'id', type: PostgresType.Int4 }],
   relationships: new Map(),
 };
 const orders: SourceDefinition = {
@@ -36,7 +38,7 @@ const orders: SourceDefinition = {
   view: 'orders',
   serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'id',
-  fields: [{ name: 'id', type: PostgresType.Int4 }],
+  fields: [{ name: 'id', column: 'id', type: PostgresType.Int4 }],
   relationships: new Map(),
 };
 addForeignKey(positions, 'instrument_id', instruments);

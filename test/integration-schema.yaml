@@ -112,13 +112,19 @@ api:
   fills:
     source: fills
     serve: [query, subscription]
-  # The positions and trades tables, served under other names too
+  # The positions and trades tables, served under other names too, which
+  # rename some of their columns
   open_positions:
     source: positions
     serve: [query, subscription]
+    columns:
+      instrument_id: instrumentId
+      net_position: netPosition
   open_trades:
     source: trades
     serve: [query, subscription]
+    columns:
+      instrument_id: instrumentId
   slow_count:
     source: slow_count
     serve: [query, subscription]

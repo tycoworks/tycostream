@@ -52,6 +52,20 @@ api:
 
 `serve` sets only the top-level fields, so a client can still read a name as a nested field of another.
 
+To serve a column under another name, map it to the new name under `columns`. For example, to serve `trades` with camelCase fields:
+
+```yaml
+api:
+  trades:
+    source: trades
+    serve: [query, subscription]
+    columns:
+      instrument_id: instrumentId
+      executed_at: executedAt
+```
+
+Clients then select, filter, and sort by `instrumentId`, and a column with no entry keeps its name.
+
 For a complete example, see [positions-app](https://github.com/tycoworks/positions-app).
 
 To generate the file for the `positions` view:

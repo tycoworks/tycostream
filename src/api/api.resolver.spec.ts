@@ -14,10 +14,10 @@ const source = (name: string): SourceDefinition => ({
   serve: [OperationType.Query, OperationType.Subscription],
   primaryKeyField: 'id',
   fields: [
-    { name: 'id', type: PostgresType.Int4 },
-    { name: 'symbol', type: PostgresType.Text },
-    { name: 'price', type: PostgresType.Numeric },
-    { name: 'position_id', type: PostgresType.Int4 },
+    { name: 'id', column: 'id', type: PostgresType.Int4 },
+    { name: 'symbol', column: 'symbol', type: PostgresType.Text },
+    { name: 'price', column: 'price', type: PostgresType.Numeric },
+    { name: 'position_id', column: 'position_id', type: PostgresType.Int4 },
   ],
   relationships: new Map(),
 });

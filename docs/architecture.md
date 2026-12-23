@@ -59,7 +59,9 @@ Both modes yield the same thing: tycostream's row events, each with its path and
 - **Every row** comes out of one `UNION ALL` as four columns: `__source`, its source's number in the plan; `__row_number`, in a query only, which orders it; `__keys`, a JSON array; and `__row`, a JSON object of its columns. Each value goes into the JSON as the text the database would send for it. The JSON is built in the `UNION ALL`, never under a `LIMIT`, where Materialize would hold it rather than the values.
 - **`unpack(row)`** reads one row back: its path, from its source's number, and its keys and columns, each parsed by its type.
 
-The names the statement adds all start with `__`, which GraphQL reserves, so none can be a source's, a column's or a path's; a path's fields are joined by `.`, which no GraphQL name contains. A query and a subscription's snapshot are the same rows by construction.
+The statement reads, filters, sorts and joins each column by its name in the database, and names it as the API does only as a key in `__row`'s JSON. So every row comes back with the API's names, and nothing above the statement sees a column's name in the database.
+
+The names the statement adds all start with `__`, which GraphQL reserves, so none can be a source's, a field's or a path's; a path's fields are joined by `.`, which no GraphQL name contains. A query and a subscription's snapshot are the same rows by construction.
 
 **Pairing.** Materialize's `SUBSCRIBE` sends bare diffs, so its adapter nets identical rows, then pairs each path and keys' rows: a +1 alone is an INSERT, a −1 alone a DELETE, a −1 and a +1 an UPDATE carrying the new row. Anything else, or a query with a path and keys twice, is a `KeyViolationError`: a declared key, a parent's or a related row's, isn't unique. Pairing is Materialize's; a database that sends each row's operation, such as RisingWave, would need none.
 
