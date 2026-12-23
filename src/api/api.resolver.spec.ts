@@ -82,12 +82,12 @@ describe('buildResolvers', () => {
 
   it('should give every source a query and a subscription, under query_root and subscription_root, and each source with lists their resolvers, under its type and its update type', () => {
     expect(Object.keys(resolvers)).toEqual([
+      'query_root',
       'positions',
       'positions_update',
-      'query_root',
       'subscription_root',
     ]);
-    expect(Object.keys(resolvers[RootType.Query]!)).toEqual([
+    expect(Object.keys(resolvers[RootType.Query])).toEqual([
       'trades',
       'prices',
       'positions',
@@ -389,7 +389,7 @@ describe('buildResolvers', () => {
       apiService,
     );
 
-    expect(Object.keys(served[RootType.Query]!)).toEqual(['limits']);
+    expect(Object.keys(served[RootType.Query])).toEqual(['limits']);
     expect(Object.keys(served[RootType.Subscription]!)).toEqual(['prices']);
   });
 

@@ -123,7 +123,7 @@ function createSubscriptionResolver(
  * map.
  */
 export type Resolvers = {
-  [RootType.Query]?: Record<string, QueryResolver>;
+  [RootType.Query]: Record<string, QueryResolver>;
   [RootType.Subscription]?: Record<string, SubscriptionResolver>;
 } & {
   // A type's lists. TypeScript makes this cover the root types too, hence
@@ -172,13 +172,8 @@ export function buildResolvers(
     }
   });
 
-  const resolvers: Resolvers = { ...lists };
-  // Each root type only when a name is served that way. With no queries, the
-  // query root has only its placeholder, which needs no resolver; with no
-  // subscriptions, the schema has no subscription root type.
-  if (Object.keys(queries).length > 0) {
-    resolvers[RootType.Query] = queries;
-  }
+  const resolvers: Resolvers = { [RootType.Query]: queries, ...lists };
+  // With no subscriptions, the schema has no subscription root type
   if (Object.keys(subscriptions).length > 0) {
     resolvers[RootType.Subscription] = subscriptions;
   }
