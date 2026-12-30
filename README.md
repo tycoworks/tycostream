@@ -1,3 +1,5 @@
+> tycostream is no longer in active development. Please see [Colada](https://github.com/tycoworks/colada) for its replacement.
+
 <p align="center">
   <img src="docs/assets/logo.svg" width="96" alt="">
 </p>
@@ -7,7 +9,6 @@
 <p align="center">Turn Materialize views into real-time GraphQL APIs</p>
 
 <p align="center">
-  <a href="https://github.com/tycoworks/tycostream/actions/workflows/ci.yml"><img src="https://github.com/tycoworks/tycostream/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/tycoworks/tycostream/releases/latest"><img src="https://img.shields.io/github/v/release/tycoworks/tycostream" alt="Latest release"></a>
   <a href="#licence"><img src="https://img.shields.io/badge/licence-MIT%20or%20Apache%202.0-blue" alt="Licence: MIT or Apache 2.0"></a>
 </p>
